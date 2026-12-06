@@ -15,10 +15,10 @@ simulates a resurrection including bukkit event calls and potion
 effects.
 
 diff --git a/src/main/java/org/bukkit/entity/LivingEntity.java b/src/main/java/org/bukkit/entity/LivingEntity.java
-index fd75de933c11d336b14d7063227d4846102bbe80..2a4747ac561788d14ccbfdf6d150f5c1b9f2d599 100644
+index 23bed8a96221b562cb6596051bd8c73c0e0968ba..7f62fcd272b33386e835b31ba90eaedfbe717178 100644
 --- a/src/main/java/org/bukkit/entity/LivingEntity.java
 +++ b/src/main/java/org/bukkit/entity/LivingEntity.java
-@@ -1574,4 +1574,35 @@ public interface LivingEntity extends Attributable, Damageable, ProjectileSource
+@@ -1588,4 +1588,35 @@ public interface LivingEntity extends Attributable, Damageable, ProjectileSource
       */
      @Nullable
      Color getWaypointColor();

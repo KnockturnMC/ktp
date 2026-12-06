@@ -9,10 +9,10 @@ For this, this patch adds fundamental support to the API for position
 usage.
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index 781d9c7256af8fb370c08479876cf5b933d128d1..dcd7e25889c0cbc432d961ba35cc5f533076b599 100644
+index ce60a4978e70786b3a7bf8803afaf2c5f4336324..8a81eeda18fcd4033a342841c0eb6370a79b8f80 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -99,6 +99,7 @@ import org.bukkit.NamespacedKey;
+@@ -102,6 +102,7 @@ import org.bukkit.NamespacedKey;
  import org.bukkit.Particle;
  import org.bukkit.Raid;
  import org.bukkit.Sound;
@@ -20,7 +20,7 @@ index 781d9c7256af8fb370c08479876cf5b933d128d1..dcd7e25889c0cbc432d961ba35cc5f53
  import org.bukkit.TreeType;
  import org.bukkit.World;
  import org.bukkit.WorldBorder;
-@@ -2080,4 +2081,20 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -2109,4 +2110,20 @@ public class CraftWorld extends CraftRegionAccessor implements World {
      }
      // KTP end - expose low level steering interceptors
  

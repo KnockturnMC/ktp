@@ -15,10 +15,10 @@ acceess to the world, it also allows intercepting events to prevent main
 thread sync for these packets.
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index 562119e379938476206e71e4ab23ce85bbabb0ff..781d9c7256af8fb370c08479876cf5b933d128d1 100644
+index 530e062171c4b3f67bca973ee98670c3e852d90b..ce60a4978e70786b3a7bf8803afaf2c5f4336324 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -2062,4 +2062,22 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -2091,4 +2091,22 @@ public class CraftWorld extends CraftRegionAccessor implements World {
          return POINTERS_SUPPLIER.view(this);
      }
      // Paper end
@@ -42,10 +42,10 @@ index 562119e379938476206e71e4ab23ce85bbabb0ff..781d9c7256af8fb370c08479876cf5b9
 +
  }
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-index cf5ce06c777c0e942c4cb7bb7cd96ee9c627d290..c188d7a27a3dc72d0e5739220fb4802c80ba13a7 100644
+index 38d1392b7b3bdb4d2e50bb088650269ec5fe4402..0bc3544d1a0e3b435c2979069d13422a36714afc 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-@@ -1444,4 +1444,36 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
+@@ -1456,4 +1456,36 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
              .removeIf(entry -> entry.getKey().namespace().equals(nameSpaced.namespace()));
      }
  

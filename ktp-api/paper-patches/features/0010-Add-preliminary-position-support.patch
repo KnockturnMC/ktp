@@ -185,10 +185,10 @@ index d33ec8f850eb24e484aa19b0e02849f26ece4abe..c665de6b4f78562e82abbe09caba8dae
 +    // KTP end - preliminary position support
  }
 diff --git a/src/main/java/org/bukkit/World.java b/src/main/java/org/bukkit/World.java
-index afc67fce6a4bee4cf7612100b9aab2b298077232..124e7828f9aa4b353638e7c5e768a4e63d6b8aaa 100644
+index cc62de206e9481248b294d66d2127ed18efcb24e..22ac36f6d25f86a9ed2360461bec3578ae01b774 100644
 --- a/src/main/java/org/bukkit/World.java
 +++ b/src/main/java/org/bukkit/World.java
-@@ -1737,7 +1737,7 @@ public interface World extends RegionAccessor, WorldInfo, PluginMessageRecipient
+@@ -1738,7 +1738,7 @@ public interface World extends RegionAccessor, WorldInfo, PluginMessageRecipient
       */
      @NotNull
      default Collection<Entity> getNearbyEntities(@NotNull Location location, double x, double y, double z) {
@@ -197,7 +197,7 @@ index afc67fce6a4bee4cf7612100b9aab2b298077232..124e7828f9aa4b353638e7c5e768a4e6
      }
  
      // Paper start - getEntity by UUID API
-@@ -4813,4 +4813,149 @@ public interface World extends RegionAccessor, WorldInfo, PluginMessageRecipient
+@@ -4876,4 +4876,149 @@ public interface World extends RegionAccessor, WorldInfo, PluginMessageRecipient
      @NotNull
      Vector computeCollisionCorrectedMovementFor(@NotNull Vector movement, @NotNull BoundingBox boundingBox);
      // KTP end - expose low level steering interceptors

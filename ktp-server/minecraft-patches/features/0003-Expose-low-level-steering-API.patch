@@ -5,10 +5,10 @@ Subject: [PATCH] Expose low level steering API
 
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 714587b1fa7d9acaad699163a9de45b98097b633..38f41e8133786221ae9a2bdfbd3eb8cdff52c21a 100644
+index 256ac6c94bd86c6f0bdb82e2b8275eb91d899d9d..9c1cc4f8b4fcf1e280ea325a7d2473be7f20940f 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1654,7 +1654,12 @@ public abstract class Entity
+@@ -1636,7 +1636,12 @@ public abstract class Entity
          return colliders.isEmpty() ? maxDistance : -Shapes.collide(Direction.Axis.Y, aabb, colliders, -maxDistance);
      }
  
@@ -22,7 +22,7 @@ index 714587b1fa7d9acaad699163a9de45b98097b633..38f41e8133786221ae9a2bdfbd3eb8cd
          // Paper start - optimise collisions
          final boolean xZero = movement.x == 0.0;
          final boolean yZero = movement.y == 0.0;
-@@ -1663,7 +1668,7 @@ public abstract class Entity
+@@ -1645,7 +1650,7 @@ public abstract class Entity
              return movement;
          }
  
@@ -31,7 +31,7 @@ index 714587b1fa7d9acaad699163a9de45b98097b633..38f41e8133786221ae9a2bdfbd3eb8cd
  
          final List<VoxelShape> potentialCollisionsVoxel = new ArrayList<>();
          final List<AABB> potentialCollisionsBB = new ArrayList<>();
-@@ -1683,13 +1688,13 @@ public abstract class Entity
+@@ -1665,13 +1670,13 @@ public abstract class Entity
          // entities fully above this entity's hitbox must be fetched for those checks (MC-310289). When
          // there is no horizontal movement the step logic cannot run, so keep the smaller query.
          final AABB entityQueryBox = (xZero & zZero) ? initialCollisionBox
@@ -48,7 +48,7 @@ index 714587b1fa7d9acaad699163a9de45b98097b633..38f41e8133786221ae9a2bdfbd3eb8cd
              ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.COLLISION_FLAG_CHECK_BORDER, null
          );
          potentialCollisionsBB.addAll(entityAABBs);
-@@ -1703,7 +1708,7 @@ public abstract class Entity
+@@ -1685,7 +1690,7 @@ public abstract class Entity
  
          final double stepHeight;
  
@@ -57,7 +57,7 @@ index 714587b1fa7d9acaad699163a9de45b98097b633..38f41e8133786221ae9a2bdfbd3eb8cd
              return collided;
          }
  
-@@ -1717,7 +1722,7 @@ public abstract class Entity
+@@ -1699,7 +1704,7 @@ public abstract class Entity
          final List<AABB> stepAABBs = entityAABBs;
  
          ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.getCollisionsForBlocksOrWorldBorder(

@@ -17,10 +17,10 @@ the production environment ktp is deployed in, but works as a quick and
 dirty fix for the issue.
 
 diff --git a/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java b/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java
-index 0b35a293f3436bcf8a39c4f07a88340cd9d33bcb..9e3720598ad0011b7c24c3c424f61bfb9714369c 100644
+index ea1f541a2bf89384aa128bf6a1ef3dc4eb79333f..f904f96f25c0acd0fc4f78643ac3da0dfb28cd22 100644
 --- a/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java
 +++ b/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java
-@@ -185,6 +185,10 @@ public class GlobalConfiguration extends ConfigurationPart {
+@@ -229,6 +229,10 @@ public class GlobalConfiguration extends ConfigurationPart {
          public boolean updateEquipmentOnPlayerActions = true;
          @Comment("This setting controls what item data components don't need to be sanitized in oversized item obfuscation. Adding them re-enables exploits, but may be needed for certain resource packs. (Expected: minecraft:container, minecraft:charged_projectiles and minecraft:bundle_contents)")
          public OversizedItemComponentSanitizer.AssetOversizedItemComponentSanitizerConfiguration oversizedItemComponentSanitizer = new OversizedItemComponentSanitizer.AssetOversizedItemComponentSanitizerConfiguration(Set.of());

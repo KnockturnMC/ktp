@@ -11,10 +11,10 @@ kicked.
 Instead, check the initial game profile of the player during join.
 
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 171d0b855540b6ff6a577b2361985a77362fe75d..2ffde8bfd34362c819607ffb309868b7f3504454 100644
+index 75e4dc769d4e58f25455863c3acfd58c68e1cd53..530b7742d3fa51dfff4b712f0fd822f81d920f70 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -579,7 +579,7 @@ public abstract class PlayerList {
+@@ -578,7 +578,7 @@ public abstract class PlayerList {
          Set<ServerPlayer> dupes = Sets.newIdentityHashSet();
  
          for (ServerPlayer player : this.players) {
@@ -24,10 +24,10 @@ index 171d0b855540b6ff6a577b2361985a77362fe75d..2ffde8bfd34362c819607ffb309868b7
              }
          }
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 4068dc1cea4edca196dc0c58b4804e94dd07881e..93844308a679ca47fad8581dab5af54126d1d71a 100644
+index 00075e6e2efaebfb92c3a734c460bdc26af72aad..c4cc709dd6b3004855b99113222bb49a96044d31 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -184,6 +184,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -194,6 +194,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          return (org.bukkit.craftbukkit.entity.CraftHumanEntity) super.getBukkitEntity();
      }
      // CraftBukkit end
@@ -35,7 +35,7 @@ index 4068dc1cea4edca196dc0c58b4804e94dd07881e..93844308a679ca47fad8581dab5af541
  
      public Player(final Level level, final GameProfile gameProfile) {
          super(EntityTypes.PLAYER, level);
-@@ -192,6 +193,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -202,6 +203,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          this.inventory = new Inventory(this, this.equipment);
          this.inventoryMenu = new InventoryMenu(this.inventory, !level.isClientSide(), this);
          this.containerMenu = this.inventoryMenu;

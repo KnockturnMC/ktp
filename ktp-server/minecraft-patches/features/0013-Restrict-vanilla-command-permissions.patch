@@ -7,11 +7,11 @@ Enables a present non-granting permission to remove permissions from
 vanilla commands.
 
 diff --git a/net/minecraft/commands/CommandSourceStack.java b/net/minecraft/commands/CommandSourceStack.java
-index 7cbcc8865893ea4f7fae8da13f534c65fcdcd216..dbb7c3ebbffa5343e135c6476dd71d651852c2d1 100644
+index a6c655fd66a74a5426000ade44a61406768271f8..1f5479c33f1c61dcd6eb93469e6cfcd0b861cdbc 100644
 --- a/net/minecraft/commands/CommandSourceStack.java
 +++ b/net/minecraft/commands/CommandSourceStack.java
-@@ -421,19 +421,24 @@ public class CommandSourceStack implements SharedSuggestionProvider, ExecutionCo
-     // CraftBukkit start
+@@ -409,19 +409,24 @@ public class CommandSourceStack implements ExecutionCommandSource<CommandSourceS
+     @Override
      public boolean hasPermission(net.minecraft.server.permissions.Permission permission, String bukkitPermission) {
          // Paper start - Fix permission levels for command blocks
 -        final java.util.function.BooleanSupplier hasBukkitPerm = () -> this.source == CommandSource.NULL /*treat NULL as having all bukkit perms*/ || this.getBukkitSender().hasPermission(bukkitPermission); // lazily check bukkit perms to the benefit of custom permission setups
@@ -38,4 +38,4 @@ index 7cbcc8865893ea4f7fae8da13f534c65fcdcd216..dbb7c3ebbffa5343e135c6476dd71d65
 +        return hasBukkitPerm.get().toBooleanOrElse(false); // KTP start - respect negated permissions from bukkit permission
          // Paper end - Fix permission levels for command blocks
      }
-     // CraftBukkit end
+ 

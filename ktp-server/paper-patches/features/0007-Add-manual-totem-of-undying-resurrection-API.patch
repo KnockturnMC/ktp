@@ -15,10 +15,10 @@ simulates a resurrection including bukkit event calls and potion
 effects.
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
-index 119959cd00560577038c582349bdf039ca7ae4bb..c6a154d95302dd36c224b1ef9f018650bfd97ee1 100644
+index 432bbcdac6dac722d7641616f0cd0251ce03941e..8770a42cdfd4b57175b97099333dc479ba34e5a7 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
-@@ -1168,4 +1168,11 @@ public class CraftLivingEntity extends CraftEntity implements LivingEntity {
+@@ -1160,4 +1160,11 @@ public class CraftLivingEntity extends CraftEntity implements LivingEntity {
          manager.untrackWaypoint(getHandle());
          manager.trackWaypoint(getHandle());
      }

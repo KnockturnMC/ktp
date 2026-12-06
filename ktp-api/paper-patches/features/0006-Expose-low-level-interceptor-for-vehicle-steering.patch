@@ -52,10 +52,10 @@ index 0000000000000000000000000000000000000000..8c302b7790ffa9b1be42b35a5f7ae997
 +    SHULKER;
 +}
 diff --git a/src/main/java/org/bukkit/World.java b/src/main/java/org/bukkit/World.java
-index fb5be7bfbc68cfc8a0df76c560468b9d02308710..afc67fce6a4bee4cf7612100b9aab2b298077232 100644
+index b425d2f770b0a8c8ef7797f504770aeb9f2afed6..cc62de206e9481248b294d66d2127ed18efcb24e 100644
 --- a/src/main/java/org/bukkit/World.java
 +++ b/src/main/java/org/bukkit/World.java
-@@ -4799,4 +4799,18 @@ public interface World extends RegionAccessor, WorldInfo, PluginMessageRecipient
+@@ -4862,4 +4862,18 @@ public interface World extends RegionAccessor, WorldInfo, PluginMessageRecipient
              }
          }
      }
@@ -75,10 +75,10 @@ index fb5be7bfbc68cfc8a0df76c560468b9d02308710..afc67fce6a4bee4cf7612100b9aab2b2
 +    // KTP end - expose low level steering interceptors
  }
 diff --git a/src/main/java/org/bukkit/entity/Entity.java b/src/main/java/org/bukkit/entity/Entity.java
-index 91e73dd4779bf97da7f029c56f95c4d9b9b2d5c8..94da6778763fd861516331657d90f3c54b3dedd6 100644
+index 4fc8c0a0daef042c79eb709c58b55fcc3b274265..ccf59f646f4ec559bf5e3d5cd29b539f79fd1a0e 100644
 --- a/src/main/java/org/bukkit/entity/Entity.java
 +++ b/src/main/java/org/bukkit/entity/Entity.java
-@@ -1450,4 +1450,46 @@ public interface Entity extends Metadatable, CommandSender, Nameable, Persistent
+@@ -1473,4 +1473,46 @@ public interface Entity extends Metadatable, CommandSender, Nameable, Persistent
       * @param namespaced the namespaced of the rule
       */
      void removeAdditionalAlliedRule(@NotNull Namespaced namespaced);

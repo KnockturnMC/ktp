@@ -5,10 +5,10 @@ Subject: [PATCH] Per-player glowing
 
 
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 1e0728e4a62ed6cb73cc41ce8f29aa2b4f66d336..8072bb6cbdd6b506d6afb07de60f23937f34e82b 100644
+index 7c9ed77507777657af9ddc11c2fb28a12a6e3f33..737f638a51a5e98851c0c9a04710287656c58413 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -386,7 +386,27 @@ public class ServerEntity {
+@@ -446,7 +446,27 @@ public class ServerEntity {
          Packet<ClientGamePacketListener> packet = this.entity.getAddEntityPacket(this);
          broadcast.accept(packet);
          if (this.trackedDataValues != null) {
@@ -37,7 +37,7 @@ index 1e0728e4a62ed6cb73cc41ce8f29aa2b4f66d336..8072bb6cbdd6b506d6afb07de60f2393
          }
  
          if (this.entity instanceof LivingEntity livingEntity) {
-@@ -453,8 +473,28 @@ public class ServerEntity {
+@@ -513,8 +533,28 @@ public class ServerEntity {
      private void sendDirtyEntityData() {
          SynchedEntityData entityData = this.entity.getEntityData();
          List<SynchedEntityData.DataValue<?>> packedValues = entityData.packDirty();
@@ -68,10 +68,10 @@ index 1e0728e4a62ed6cb73cc41ce8f29aa2b4f66d336..8072bb6cbdd6b506d6afb07de60f2393
          }
  
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index dac627047036a1b6ecec1403ccac5541bf6a2213..7eec2379782b8c17afddbe676ab06b1994971a9f 100644
+index 7cde1b85fe9b59adbb247305d831154d36bb6fd4..027508dedf0fee6548a3dcb8084954d2652cedcc 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -310,7 +310,7 @@ public abstract class Entity
+@@ -304,7 +304,7 @@ public abstract class Entity
      private int invulnerableTime;
      protected boolean firstTick = true;
      protected final SynchedEntityData entityData;

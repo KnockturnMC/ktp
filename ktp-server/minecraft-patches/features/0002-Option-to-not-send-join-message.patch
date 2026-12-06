@@ -6,10 +6,10 @@ Subject: [PATCH] Option to not send join message
 Less footprint than an additional plugin just to disable this.
 
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index a7f589970a04e520eb5cbe6dfeb333bc9cd479a8..58ef94b7f40bee1a64a0d7052c85c5cbe9fe97e6 100644
+index 385a99b17c110e97a1d2755e520133e923fea9fd..75e4dc769d4e58f25455863c3acfd58c68e1cd53 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -213,6 +213,7 @@ public abstract class PlayerList {
+@@ -212,6 +212,7 @@ public abstract class PlayerList {
          } else {
              component = Component.translatable("multiplayer.player.joined.renamed", player.getDisplayName(), oldName);
          }

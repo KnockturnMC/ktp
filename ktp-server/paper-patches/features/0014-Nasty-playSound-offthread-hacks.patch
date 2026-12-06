@@ -15,10 +15,10 @@ Iteration over the player list is thread safe due to it being a
 COWArrayList.
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index dcd7e25889c0cbc432d961ba35cc5f533076b599..c9ba49951688bcbd8a36c7870c2ff814b97df391 100644
+index 8a81eeda18fcd4033a342841c0eb6370a79b8f80..bbec049558b543d76142ce4aa3c703a46806563e 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -1563,17 +1563,17 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1592,17 +1592,17 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void playSound(Location loc, Sound sound, org.bukkit.SoundCategory category, float volume, float pitch) {
@@ -39,7 +39,7 @@ index dcd7e25889c0cbc432d961ba35cc5f533076b599..c9ba49951688bcbd8a36c7870c2ff814
          if (loc == null || sound == null || category == null) return;
  
          double x = loc.getX();
-@@ -1585,7 +1585,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1614,7 +1614,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void playSound(Location loc, String sound, org.bukkit.SoundCategory category, float volume, float pitch, long seed) {
@@ -48,7 +48,7 @@ index dcd7e25889c0cbc432d961ba35cc5f533076b599..c9ba49951688bcbd8a36c7870c2ff814
          if (loc == null || sound == null || category == null) return;
  
          double x = loc.getX();
-@@ -1598,17 +1598,17 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1627,17 +1627,17 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void playSound(Entity entity, Sound sound, org.bukkit.SoundCategory category, float volume, float pitch) {
@@ -69,7 +69,7 @@ index dcd7e25889c0cbc432d961ba35cc5f533076b599..c9ba49951688bcbd8a36c7870c2ff814
          if (!(entity instanceof CraftEntity craftEntity) || entity.getWorld() != this || sound == null || category == null) return;
  
          ClientboundSoundEntityPacket packet = new ClientboundSoundEntityPacket(CraftSound.bukkitToMinecraftHolder(sound), net.minecraft.sounds.SoundSource.valueOf(category.name()), craftEntity.getHandle(), volume, pitch, seed);
-@@ -1620,8 +1620,8 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1649,8 +1649,8 @@ public class CraftWorld extends CraftRegionAccessor implements World {
      // Paper start - Adventure
      @Override
      public void playSound(final net.kyori.adventure.sound.Sound sound) {
@@ -80,7 +80,7 @@ index dcd7e25889c0cbc432d961ba35cc5f533076b599..c9ba49951688bcbd8a36c7870c2ff814
          for (ServerPlayer player : this.getHandle().players()) {
              player.connection.send(io.papermc.paper.adventure.PaperAdventure.asSoundPacket(sound, player.getX(), player.getY(), player.getZ(), seed, null));
          }
-@@ -1629,7 +1629,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1658,7 +1658,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void playSound(Entity entity, String sound, org.bukkit.SoundCategory category, float volume, float pitch, long seed) {
@@ -89,7 +89,7 @@ index dcd7e25889c0cbc432d961ba35cc5f533076b599..c9ba49951688bcbd8a36c7870c2ff814
          if (!(entity instanceof CraftEntity craftEntity) || entity.getWorld() != this || sound == null || category == null) return;
  
          ClientboundSoundEntityPacket packet = new ClientboundSoundEntityPacket(Holder.direct(SoundEvent.createVariableRangeEvent(Identifier.parse(sound))), net.minecraft.sounds.SoundSource.valueOf(category.name()), craftEntity.getHandle(), volume, pitch, seed);
-@@ -1641,14 +1641,14 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1670,14 +1670,14 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void playSound(final net.kyori.adventure.sound.Sound sound, final double x, final double y, final double z) {
@@ -108,7 +108,7 @@ index dcd7e25889c0cbc432d961ba35cc5f533076b599..c9ba49951688bcbd8a36c7870c2ff814
          if (emitter == net.kyori.adventure.sound.Sound.Emitter.self()) {
              for (ServerPlayer player : this.getHandle().players()) {
                  player.connection.send(io.papermc.paper.adventure.PaperAdventure.asSoundPacket(sound, player, seed, null));
-@@ -1661,6 +1661,13 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1690,6 +1690,13 @@ public class CraftWorld extends CraftRegionAccessor implements World {
          }
      }
  
@@ -123,7 +123,7 @@ index dcd7e25889c0cbc432d961ba35cc5f533076b599..c9ba49951688bcbd8a36c7870c2ff814
          return (packet, distance) -> this.world.getServer().getPlayerList().broadcast(null, x, y, z, distance, this.world.dimension(), packet);
      }
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index 240bc64d681953c24469264d4ba02178fce12fd1..1a4ecf10264fd17653768de3155257b4ba804553 100644
+index 77876293dd0b43b785c42ea202e956e756464c9b..9794bc459d2d187cc53e9076f1b84d0bd209dedc 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 @@ -2986,7 +2986,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa

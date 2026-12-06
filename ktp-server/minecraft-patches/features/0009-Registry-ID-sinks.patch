@@ -10,10 +10,10 @@ The main usage for this is map and set implementations for these
 types, which can be based on BitSet and Object arrays respectively.
 
 diff --git a/net/minecraft/core/MappedRegistry.java b/net/minecraft/core/MappedRegistry.java
-index 6405c8c92795232fd2ac3a4d7e2fb5e460c18d02..3bacec28cf410c5a3ec113d426449a95d78b682f 100644
+index cc04152753121f47df66b9b75fd87773f04a60f2..beed0e87803d8d9dd63218bf07f413557db65498 100644
 --- a/net/minecraft/core/MappedRegistry.java
 +++ b/net/minecraft/core/MappedRegistry.java
-@@ -140,6 +140,7 @@ public class MappedRegistry<T> implements WritableRegistry<T> {
+@@ -141,6 +141,7 @@ public class MappedRegistry<T> implements WritableRegistry<T> {
          this.registryLifecycle = this.registryLifecycle.add(registrationInfo.lifecycle());
          this.temporaryUnfrozenMap.put(key.identifier(), value); // Paper - support pre-filling in registry mod API
          this.injectFluidRegister(key, value); // Paper - fluid method optimisations

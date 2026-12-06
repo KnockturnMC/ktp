@@ -33,10 +33,10 @@ As such, the impact will only be known once the patch has lived long
 enough in this fork and ran in production for detailed profiling.
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 8178922f5ecc7f6709335c7fbeb6dca505b044bb..ad328a5fd223b78849ae8929e29e798e4bb3cbd3 100644
+index d841d087e2a67aded13ae5d4f22abea9586bc2c1..fa4e9ea93d6b05feb17356c56ca5c19ff687f5f7 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3929,4 +3929,19 @@ public class ServerGamePacketListenerImpl
+@@ -3946,4 +3946,19 @@ public class ServerGamePacketListenerImpl
          return this.playerGameConnection;
      }
      // Paper end

@@ -405,13 +405,13 @@ index 70341319ef4727fffd598d2792cb8aa73c3aafea..58045b8146d053db7b61892ab62546d5
      // Paper start - Folia region threading API
      /**
 diff --git a/src/main/java/org/bukkit/Server.java b/src/main/java/org/bukkit/Server.java
-index d30cccedeb467567d95849ca945689e4b9cbba4f..d4e9acfc1d818cd384234639c86eac58ec0974e2 100644
+index cabdc9a2be761d3500739d0bf48113d318985ddd..8ae6de4602bba95b342f44a7fe19b900c8008bfd 100644
 --- a/src/main/java/org/bukkit/Server.java
 +++ b/src/main/java/org/bukkit/Server.java
-@@ -2850,4 +2850,12 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
+@@ -2809,4 +2809,12 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
+      * @return The contact information, or null if not set
       */
-     void allowPausing(@NotNull org.bukkit.plugin.Plugin plugin, boolean value);
-     // Paper end - API to check if the server is sleeping
+     @Nullable String getContact();
 +
 +    // KTP start
 +    /**
