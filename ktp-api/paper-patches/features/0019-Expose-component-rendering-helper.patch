@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bjarne Koll <git@lynxplay.dev>
+Date: Sat, 12 Dec 2026 19:05:25 +0000
+Subject: [PATCH] Expose component rendering helper
+
+
+diff --git a/src/main/java/org/bukkit/entity/Player.java b/src/main/java/org/bukkit/entity/Player.java
+index 292f2ee2d7c608ad470d4818126180be296825d4..ffc435601da4b6a86d3c68d294aeb67d0a1fb89f 100644
+--- a/src/main/java/org/bukkit/entity/Player.java
++++ b/src/main/java/org/bukkit/entity/Player.java
+@@ -4134,4 +4134,16 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
+      */
+     int continuousIdentifier();
+     // KTP end - expose continuous identifier to API
++    // KTP start - rendering component helper
++    /**
++     * Renders the passed component in the locale of this player.
++     *
++     * @param component the component to render.
++     *
++     * @return the rendered component.
++     */
++    default Component render(final Component component) {
++        return net.kyori.adventure.translation.GlobalTranslator.render(component, this.locale());
++    }
++    // KTP end - rendering component helper
+ }
