@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bjarne Koll <git@lynxplay.dev>
+Date: Mon, 21 Dec 2026 14:53:25 +0100
+Subject: [PATCH] Server side data components
+
+
+diff --git a/src/main/java/io/papermc/paper/datacomponent/DataComponentType.java b/src/main/java/io/papermc/paper/datacomponent/DataComponentType.java
+index 0c9e19967ba0df54ca37daa67a0eb3d2e3fc3d9c..d788dd0b45372f778da1e1c064f40464eea7bf68 100644
+--- a/src/main/java/io/papermc/paper/datacomponent/DataComponentType.java
++++ b/src/main/java/io/papermc/paper/datacomponent/DataComponentType.java
+@@ -7,7 +7,7 @@ import org.jspecify.annotations.NullMarked;
+ 
+ @NullMarked
+ @ApiStatus.NonExtendable
+-public interface DataComponentType extends RegistryElement<DataComponentType>, Keyed {
++public interface DataComponentType extends RegistryElement.Modifiable<DataComponentType, io.papermc.paper.registry.data.DataComponentTypeRegistryEntry<?>, io.papermc.paper.registry.data.DataComponentTypeRegistryEntry.Builder<?>>, Keyed { // KTP - server side data components
+ 
+     /**
+      * Checks if this data component type is persistent, or
+diff --git a/src/main/java/io/papermc/paper/registry/data/DataComponentTypeRegistryEntry.java b/src/main/java/io/papermc/paper/registry/data/DataComponentTypeRegistryEntry.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc4a6e8836d13fc7ff7e4439a637ab57ca1df646
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/registry/data/DataComponentTypeRegistryEntry.java
+@@ -0,0 +1,41 @@
++package io.papermc.paper.registry.data;
++
++import com.mojang.serialization.Codec;
++import io.papermc.paper.datacomponent.DataComponentType;
++import io.papermc.paper.registry.RegistryBuilder;
++import org.jetbrains.annotations.ApiStatus;
++import org.jetbrains.annotations.Contract;
++
++/**
++ * A data-centric version-specific registry entry for the {@link DataComponentType} type.
++ */
++@ApiStatus.NonExtendable
++public interface DataComponentTypeRegistryEntry<T> {
++
++    Codec<T> codec();
++
++    /**
++     * A mutable builder for the {@link DecoratedPotPatternRegistryEntry} plugins may change in applicable registry events.
++     * <p>
++     * The following values are required for each builder:
++     * <ul>
++     *     <li>{@link #codec(Codec)}</li>
++     * </ul>
++     */
++    @ApiStatus.NonExtendable
++    interface Builder<T> extends DataComponentTypeRegistryEntry<T>, RegistryBuilder<DataComponentType> {
++
++        /**
++         * Sets the codec used to serialise this data component type.
++         *
++         * @param codec the codec.
++         *
++         * @return this builder instance
++         *
++         * @see DataComponentTypeRegistryEntry#codec()
++         */
++        @Contract(value = "_ -> this", mutates = "this")
++        <O> Builder<O> codec(Codec<O> codec);
++    }
++
++}
