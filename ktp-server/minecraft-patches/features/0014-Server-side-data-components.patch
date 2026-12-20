@@ -1,0 +1,276 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bjarne Koll <git@lynxplay.dev>
+Date: Sun, 20 Dec 2026 23:28:32 +0100
+Subject: [PATCH] Server side data components
+
+
+diff --git a/net/minecraft/core/component/DataComponentPatch.java b/net/minecraft/core/component/DataComponentPatch.java
+index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..d638042c84f259e746b0611f1133346c4efbd930 100644
+--- a/net/minecraft/core/component/DataComponentPatch.java
++++ b/net/minecraft/core/component/DataComponentPatch.java
+@@ -6,7 +6,7 @@ import com.mojang.serialization.DataResult;
+ import it.unimi.dsi.fastutil.objects.ObjectIterable;
+ import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
+ import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
+-import it.unimi.dsi.fastutil.objects.Reference2ObjectMaps;
++
+ import java.util.Set;
+ import java.util.Map.Entry;
+ import java.util.function.Predicate;
+@@ -18,14 +18,14 @@ import net.minecraft.resources.Identifier;
+ import org.jspecify.annotations.Nullable;
+ 
+ public final class DataComponentPatch {
+-    public static final DataComponentPatch EMPTY = new DataComponentPatch(Reference2ObjectMaps.emptyMap());
++    public static final DataComponentPatch EMPTY = new DataComponentPatch(DataComponentType2ObjectMap.emptyMap()); // KTP - server side data components
+     public static final Codec<DataComponentPatch> CODEC = Codec.<DataComponentPatch.PatchKey, Object>dispatchedMap(DataComponentPatch.PatchKey.CODEC, DataComponentPatch.PatchKey::valueCodec)
+         .xmap(data -> {
+             if (data.isEmpty()) {
+                 return EMPTY;
+             }
+ 
+-            Reference2ObjectMap<DataComponentType<?>, Object> map = new Reference2ObjectArrayMap<>(data.size());
++            DataComponentType2ObjectMap map = DataComponentType2ObjectMap.newMapWithSize(data.size()); // KTP end - server side data components
+ 
+             for (Entry<DataComponentPatch.PatchKey, ?> entry : data.entrySet()) {
+                 map.put(entry.getKey().type(), entry.getValue());
+@@ -35,7 +35,7 @@ public final class DataComponentPatch {
+         }, patch -> {
+             Reference2ObjectMap<DataComponentPatch.PatchKey, Object> map = new Reference2ObjectArrayMap<>(patch.map.size());
+ 
+-            for (Entry<DataComponentType<?>, Object> entry : Reference2ObjectMaps.fastIterable(patch.map)) {
++            for (Entry<DataComponentType<?>, Object> entry : patch.map) { // KTP - server side data components
+                 DataComponentType<?> type = entry.getKey();
+                 if (!type.isTransient()) {
+                     Object value = entry.getValue();
+@@ -61,7 +61,18 @@ public final class DataComponentPatch {
+         }
+     );
+     private static final String REMOVED_PREFIX = "!";
+-    public final Reference2ObjectMap<DataComponentType<?>, Object> map;
++    public final DataComponentType2ObjectMap map; // KTP - server side data components
++    // KTP start - server side data components
++    public io.papermc.paper.network.component.@Nullable ClientDataComponentResult hints;
++    public io.papermc.paper.network.component.@Nullable ClientDataComponentResult clientCache;
++    public io.papermc.paper.network.component.ClientDataComponentResult toClientPatch(final io.papermc.paper.network.component.ClientDataComponentPipeline pipeline) {
++        if (this.clientCache == null) {
++            this.clientCache = pipeline.toClient(this, hints);
++            this.hints = this.clientCache;
++        }
++        return this.clientCache;
++    }
++    // KTP end - server side data components
+ 
+     private static StreamCodec<RegistryFriendlyByteBuf, DataComponentPatch> createStreamCodec(final DataComponentPatch.CodecGetter codecGetter) {
+         return new StreamCodec<RegistryFriendlyByteBuf, DataComponentPatch>() {
+@@ -74,7 +85,7 @@ public final class DataComponentPatch {
+                 }
+ 
+                 int expectedSize = positiveCount + negativeCount;
+-                Reference2ObjectMap<DataComponentType<?>, Object> map = new Reference2ObjectArrayMap<>(Math.min(expectedSize, 65536));
++                DataComponentType2ObjectMap map = DataComponentType2ObjectMap.newMapWithSize(Math.min(expectedSize, 65536)); // KTP - server side data components
+ 
+                 for (int i = 0; i < positiveCount; i++) {
+                     DataComponentType<?> type = DataComponentType.STREAM_CODEC.decode(input);
+@@ -96,9 +107,7 @@ public final class DataComponentPatch {
+                     output.writeVarInt(0);
+                     output.writeVarInt(0);
+                 } else {
+-                    ObjectIterable<it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<DataComponentType<?>, Object>> fastEntries = Reference2ObjectMaps.fastIterable(
+-                        patch.map
+-                    );
++                    ObjectIterable<it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<DataComponentType<?>, Object>> fastEntries = patch.map; // KTP - server side data components
+                     // Paper start - data sanitization for items
+                     final io.papermc.paper.util.sanitizer.ItemObfuscationSession itemObfuscationSession = patch.map.isEmpty()
+                         ? null // Avoid thread local lookup of current session if it won't be needed anyway.
+@@ -149,7 +158,7 @@ public final class DataComponentPatch {
+         };
+     }
+ 
+-    DataComponentPatch(final Reference2ObjectMap<DataComponentType<?>, Object> map) {
++    DataComponentPatch(final DataComponentType2ObjectMap map) { // KTP - server side data components
+         this.map = map;
+     }
+ 
+@@ -162,7 +171,7 @@ public final class DataComponentPatch {
+     }
+ 
+     static <T> T getFromPatchAndPrototype(
+-        final Reference2ObjectMap<DataComponentType<?>, Object> patch, final DataComponentGetter prototype, final DataComponentType<? extends T> type
++        final DataComponentType2ObjectMap patch, final DataComponentGetter prototype, final DataComponentType<? extends T> type // KTP - server side data components
+     ) {
+         Object value = patch.get(type);
+         return (T)(value != null ? Removed.removedToNull(value) : prototype.get(type));
+@@ -177,8 +186,7 @@ public final class DataComponentPatch {
+             return EMPTY;
+         }
+ 
+-        Reference2ObjectMap<DataComponentType<?>, Object> newMap = new Reference2ObjectArrayMap<>(this.map);
+-        newMap.keySet().removeIf(test);
++        final DataComponentType2ObjectMap newMap = this.map.copyWithout(test); // KTP - server side data components
+         return newMap.isEmpty() ? EMPTY : new DataComponentPatch(newMap);
+     }
+ 
+@@ -218,12 +226,12 @@ public final class DataComponentPatch {
+         return toString(this.map);
+     }
+ 
+-    static String toString(final Reference2ObjectMap<DataComponentType<?>, Object> map) {
++    static String toString(final DataComponentType2ObjectMap map) { // KTP - server side data components
+         StringBuilder builder = new StringBuilder();
+         builder.append('{');
+         boolean first = true;
+ 
+-        for (Entry<DataComponentType<?>, Object> entry : Reference2ObjectMaps.fastIterable(map)) {
++        for (Entry<DataComponentType<?>, Object> entry : map) { // KTP - server side data components
+             if (first) {
+                 first = false;
+             } else {
+@@ -246,7 +254,7 @@ public final class DataComponentPatch {
+     }
+ 
+     public static class Builder {
+-        public final Reference2ObjectMap<DataComponentType<?>, Object> map = new Reference2ObjectArrayMap<>();
++        public final DataComponentType2ObjectMap map = DataComponentType2ObjectMap.emptyMap().copy(); // KTP - server side data components
+ 
+         private Builder() {
+         }
+diff --git a/net/minecraft/core/component/PatchedDataComponentMap.java b/net/minecraft/core/component/PatchedDataComponentMap.java
+index 4b77109e8bc5eb1ad7da9ec5684e7d61b5358565..96fc4c6175df343ef7660af0c0d05fbbf05beed0 100644
+--- a/net/minecraft/core/component/PatchedDataComponentMap.java
++++ b/net/minecraft/core/component/PatchedDataComponentMap.java
+@@ -1,8 +1,5 @@
+ package net.minecraft.core.component;
+ 
+-import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
+-import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
+-import it.unimi.dsi.fastutil.objects.Reference2ObjectMaps;
+ import it.unimi.dsi.fastutil.objects.ReferenceArraySet;
+ import java.util.ArrayList;
+ import java.util.Iterator;
+@@ -15,14 +12,29 @@ import org.jspecify.annotations.Nullable;
+ 
+ public final class PatchedDataComponentMap implements DataComponentMap {
+     private final DataComponentMap prototype;
+-    private Reference2ObjectMap<DataComponentType<?>, Object> patch;
++    private DataComponentType2ObjectMap patch; // KTP - server side data components
+     private boolean copyOnWrite;
+ 
+     public PatchedDataComponentMap(final DataComponentMap prototype) {
+-        this(prototype, Reference2ObjectMaps.emptyMap(), true);
++    // KTP start - server side data components
++        this(prototype, DataComponentType2ObjectMap.emptyMap(), true);
+     }
+ 
+-    private PatchedDataComponentMap(final DataComponentMap prototype, final Reference2ObjectMap<DataComponentType<?>, Object> patch, final boolean copyOnWrite) {
++    private PatchedDataComponentMap(final DataComponentMap prototype, final DataComponentType2ObjectMap patch, final boolean copyOnWrite) {
++        this(prototype, patch, copyOnWrite, null);
++    }
++
++    private @Nullable DataComponentPatch cachedPatch;
++    private io.papermc.paper.network.component.@Nullable ClientDataComponentResult lastHint;
++
++    private PatchedDataComponentMap(
++        final DataComponentMap prototype,
++        final DataComponentType2ObjectMap patch,
++        final boolean copyOnWrite,
++        final @Nullable DataComponentPatch cachedPatch
++    ) {
++        this.cachedPatch = cachedPatch;
++    // KTP end - server side data components
+         this.prototype = prototype;
+         this.patch = patch;
+         this.copyOnWrite = copyOnWrite;
+@@ -38,8 +50,8 @@ public final class PatchedDataComponentMap implements DataComponentMap {
+         return map;
+     }
+ 
+-    private static boolean isPatchSanitized(final DataComponentMap prototype, final Reference2ObjectMap<DataComponentType<?>, Object> patch) {
+-        for (Entry<DataComponentType<?>, Object> entry : Reference2ObjectMaps.fastIterable(patch)) {
++    private static boolean isPatchSanitized(final DataComponentMap prototype, final DataComponentType2ObjectMap patch) { // KTP - server side data components
++        for (Entry<DataComponentType<?>, Object> entry : patch) { // KTP - server side data components
+             Object defaultValue = prototype.get(entry.getKey());
+             Object value = entry.getValue();
+             if (value.equals(defaultValue)) {
+@@ -96,7 +108,7 @@ public final class PatchedDataComponentMap implements DataComponentMap {
+     public void applyPatch(final DataComponentPatch patch) {
+         this.ensureMapOwnership();
+ 
+-        for (Entry<DataComponentType<?>, Object> entry : Reference2ObjectMaps.fastIterable(patch.map)) {
++        for (Entry<DataComponentType<?>, Object> entry : patch.map) { // KTP - server side data components
+             this.applyPatch(entry.getKey(), entry.getValue());
+         }
+     }
+@@ -135,7 +147,13 @@ public final class PatchedDataComponentMap implements DataComponentMap {
+ 
+     private void ensureMapOwnership() {
+         if (this.copyOnWrite) {
+-            this.patch = new Reference2ObjectArrayMap<>(this.patch);
++            this.patch = this.patch.copy(); // KTP - server side data components
++            // KTP start - server side data components
++            // Copying this means we are back to a mutable patched map. We cannot keep a cache around in this case but want to keep around the
++            // hints in order for the next DataComponentPatch we emit to do a lot less work if nothing changed.
++            this.lastHint = this.cachedPatch != null ? this.cachedPatch.clientCache : null;
++            this.cachedPatch = null;
++            // KTP end - server side data components
+             this.copyOnWrite = false;
+         }
+     }
+@@ -148,7 +166,7 @@ public final class PatchedDataComponentMap implements DataComponentMap {
+ 
+         Set<DataComponentType<?>> components = new ReferenceArraySet<>(this.prototype.keySet());
+ 
+-        for (it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<DataComponentType<?>, Object> entry : Reference2ObjectMaps.fastIterable(this.patch)) {
++        for (it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<DataComponentType<?>, Object> entry : this.patch) { // KTP - server side data components
+             Object value = entry.getValue();
+             if (Removed.isNotRemoved(value)) {
+                 components.add(entry.getKey());
+@@ -168,7 +186,7 @@ public final class PatchedDataComponentMap implements DataComponentMap {
+ 
+         List<TypedDataComponent<?>> components = new ArrayList<>(this.patch.size() + this.prototype.size());
+ 
+-        for (it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<DataComponentType<?>, Object> entry : Reference2ObjectMaps.fastIterable(this.patch)) {
++        for (it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<DataComponentType<?>, Object> entry : this.patch) { // KTP - server side data components
+             Object value = entry.getValue();
+             if (Removed.isNotRemoved(value)) {
+                 components.add(TypedDataComponent.createUnchecked(entry.getKey(), value));
+@@ -188,7 +206,7 @@ public final class PatchedDataComponentMap implements DataComponentMap {
+     public int size() {
+         int size = this.prototype.size();
+ 
+-        for (it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<DataComponentType<?>, Object> entry : Reference2ObjectMaps.fastIterable(this.patch)) {
++        for (it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<DataComponentType<?>, Object> entry : this.patch) { // KTP - server side data components
+             boolean inPatch = Removed.isNotRemoved(entry.getValue());
+             boolean inPrototype = this.prototype.has(entry.getKey());
+             if (inPatch != inPrototype) {
+@@ -205,7 +223,13 @@ public final class PatchedDataComponentMap implements DataComponentMap {
+         }
+ 
+         this.copyOnWrite = true;
+-        return new DataComponentPatch(this.patch);
++        // KTP start - server side data components - cache patch instance
++        if (cachedPatch == null) {
++            cachedPatch = new DataComponentPatch(this.patch);
++            cachedPatch.hints = this.lastHint; // Pass forward the hints from our last patch generation
++        }
++        return cachedPatch;
++        // KTP end - server side data components - cache patch instance
+     }
+ 
+     public PatchedDataComponentMap copy() {
+diff --git a/net/minecraft/world/item/component/CustomData.java b/net/minecraft/world/item/component/CustomData.java
+index 587e4bcd87a5d995037728772bd5b6c990b4c4a1..0fe2e9c80e6242904dc6c441faad198c42d76f81 100644
+--- a/net/minecraft/world/item/component/CustomData.java
++++ b/net/minecraft/world/item/component/CustomData.java
+@@ -82,6 +82,11 @@ public final class CustomData {
+         return this.tag.contains(key);
+     }
+     // Paper end - expose unsafe internal compound tag for read only access
++    // KTP start - server side data components
++    public static CustomData ofUnsafe(final CompoundTag compoundTag) {
++        return new CustomData(compoundTag);
++    }
++    // KTP end - server side data components
+ 
+     @Override
+     public boolean equals(final Object obj) {

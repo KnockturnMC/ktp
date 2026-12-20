@@ -69,6 +69,14 @@
  tasks.compileTestJava {
      options.compilerArgs.add("-parameters")
  }
+@@ -206,6 +_,7 @@
+ 
+ tasks.test {
+     include("**/**TestSuite.class")
++    include("**/**SuitelessTest.class")
+     workingDir = temporaryDir
+     useJUnitPlatform {
+         forkEvery = 1
 @@ -228,7 +_,7 @@
      )
  }

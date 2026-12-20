@@ -11,6 +11,9 @@ tab_width = 4
 indent_size = 2
 ij_continuation_indent_size = 2
 
+[ktp-server/src/minecraft/java/**/*.java]
+ij_java_use_fq_class_names = true
+
 [*.java]
 # java docs
 ij_java_doc_enable_formatting = true

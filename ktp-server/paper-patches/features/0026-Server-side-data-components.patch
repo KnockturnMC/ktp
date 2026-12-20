@@ -1,0 +1,1270 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bjarne Koll <git@lynxplay.dev>
+Date: Mon, 21 Dec 2026 11:28:31 +0100
+Subject: [PATCH] Server side data components
+
+
+diff --git a/src/main/java/io/papermc/paper/adventure/PaperAdventure.java b/src/main/java/io/papermc/paper/adventure/PaperAdventure.java
+index 42c718df6f1f7d234ea06cc39e4be087f755bdfd..5b9112495316ebd99193f4ab08ae2ab9ee708bd4 100644
+--- a/src/main/java/io/papermc/paper/adventure/PaperAdventure.java
++++ b/src/main/java/io/papermc/paper/adventure/PaperAdventure.java
+@@ -355,7 +355,7 @@ public final class PaperAdventure {
+             return Collections.emptyMap();
+         }
+         final Map<Key, DataComponentValue> map = new HashMap<>();
+-        for (final Map.Entry<DataComponentType<?>, Object> entry : patch.map.entrySet()) {
++        for (final Map.Entry<DataComponentType<?>, Object> entry : patch.map) { // KTP - server side data components
+             if (entry.getKey().isTransient()) continue;
+             @Subst("key:value") final String typeKey = requireNonNull(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(entry.getKey())).toString();
+             final Object patchedValue = entry.getValue();
+diff --git a/src/main/java/io/papermc/paper/command/subcommands/DumpItemCommand.java b/src/main/java/io/papermc/paper/command/subcommands/DumpItemCommand.java
+index 39b20d4b1e120aa54061e23ac57df0ee1fa63f5a..da087b71c9d59ccffa183191182a1d21fbf900a8 100644
+--- a/src/main/java/io/papermc/paper/command/subcommands/DumpItemCommand.java
++++ b/src/main/java/io/papermc/paper/command/subcommands/DumpItemCommand.java
+@@ -69,7 +69,7 @@ public final class DumpItemCommand implements PaperSubcommand {
+ 
+         final Set<DataComponentType<?>> remainingComponents = Collections.newSetFromMap(new IdentityHashMap<>());
+         final DataComponentPatch patch = item.getComponentsPatch();
+-        remainingComponents.addAll(patch.map.keySet());
++        remainingComponents.addAll(List.of(patch.map.keys())); // KTP - server side data components
+         final DataComponentMap prototype = item.getPrototype();
+         if (includeAllComponents) {
+             remainingComponents.addAll(prototype.keySet());
+@@ -79,7 +79,7 @@ public final class DumpItemCommand implements PaperSubcommand {
+         final RegistryOps<Tag> ops = CraftRegistry.getMinecraftRegistry().createSerializationContext(NbtOps.INSTANCE);
+         final List<ComponentLike> writtenComponents = new ArrayList<>();
+         final List<String> componentsToCopy = new ArrayList<>();
+-        for (final Map.Entry<DataComponentType<?>, Object> entry : patch.map.entrySet()) { // patch
++        for (final Map.Entry<DataComponentType<?>, Object> entry : patch.map) { // patch // KTP - server side data components
+             final DataComponentType<?> type = entry.getKey();
+             if (remainingComponents.remove(type)) {
+                 final String path = requireNonNull(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type)).getPath();
+diff --git a/src/main/java/io/papermc/paper/network/component/ClientDataComponentPipeline.java b/src/main/java/io/papermc/paper/network/component/ClientDataComponentPipeline.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..f16aec909778a73dbe30408198e440d040f100e6
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/network/component/ClientDataComponentPipeline.java
+@@ -0,0 +1,72 @@
++package io.papermc.paper.network.component;
++
++import net.minecraft.core.component.DataComponentPatch;
++import net.minecraft.core.component.DataComponentType;
++import net.minecraft.core.component.DataComponentType2ObjectMap;
++import org.jspecify.annotations.NullMarked;
++import org.jspecify.annotations.Nullable;
++
++import java.util.Arrays;
++import java.util.BitSet;
++import java.util.List;
++import java.util.Objects;
++
++@SuppressWarnings({"unchecked", "rawtypes"})
++@NullMarked
++public class ClientDataComponentPipeline {
++
++    private final List<DataComponentMaterializer<?>> materializers;
++    private final ServerSideDataComponentCodec serverSideDataComponentCodec;
++
++    public ClientDataComponentPipeline(
++        final List<DataComponentMaterializer<?>> materializers,
++        final ServerSideDataComponentCodec serverSideDataComponentCodec
++    ) {
++        this.materializers = materializers;
++        this.serverSideDataComponentCodec = serverSideDataComponentCodec;
++    }
++
++    // Converting a data component patch to a client patch consists of two core concepts.
++    // 1) Materialize data components which are sourceable from other data components.
++    //    This is a new addition to this system but allows a server side version of net.minecraft.world.item.ItemStack.addDetailsToTooltip.
++    //    The most likely place this occurs is for the lore and custom_name data component.
++    //
++    // 2) Materialize the custom_data component type, which will include all non-vanilla component types in their serialized form, while
++    //    also removing them from the patch.
++    public ClientDataComponentResult toClient(
++        final DataComponentPatch input,
++        @Nullable final ClientDataComponentResult hints
++    ) {
++        final int firstServerComponentIndex = input.map.findFirstServerComponentIndex();
++        if (firstServerComponentIndex == -1) return new ClientDataComponentResult(input, DataComponentType2ObjectMap.emptyMap());
++
++        final DataComponentPatch.Builder builder = DataComponentPatch.builder();
++        builder.map.setToPrefixList(input.map, firstServerComponentIndex);
++
++        BitSet diff = null;
++        if (hints != null) {
++            input.map.diff(hints.serverPatchMap(), (diff = new BitSet(0)));
++        }
++
++        for (final DataComponentMaterializer<?> materializer : materializers) {
++            final Object result = materializer.materializeFrom(input, hints, diff);
++            if (!Objects.equals(result, materializer.defaultValue())) {
++                builder.set((DataComponentType) materializer.targetComponentType(), result);
++            }
++        }
++
++        this.serverSideDataComponentCodec.encodeServerSideDataComponents(
++            input,
++            builder,
++            firstServerComponentIndex,
++            hints,
++            diff
++        );
++
++        return new ClientDataComponentResult(
++            builder.build(),
++            input.map
++        );
++    }
++
++}
+diff --git a/src/main/java/io/papermc/paper/network/component/ClientDataComponentResult.java b/src/main/java/io/papermc/paper/network/component/ClientDataComponentResult.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..552c078318f731d2e4f706dae9431c80e153365b
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/network/component/ClientDataComponentResult.java
+@@ -0,0 +1,16 @@
++package io.papermc.paper.network.component;
++
++import net.minecraft.core.component.DataComponentPatch;
++import net.minecraft.core.component.DataComponentType2ObjectMap;
++import org.jspecify.annotations.NullMarked;
++
++/**
++ * The core concept of server side data components.
++ * <p>
++ * A client data component patch is a mutated version of a server patch that the client will understand.
++ * Its creation lies heavily in {@link ClientDataComponentPipeline}.
++ */
++@NullMarked
++public record ClientDataComponentResult(DataComponentPatch patch, DataComponentType2ObjectMap serverPatchMap) {
++
++}
+diff --git a/src/main/java/io/papermc/paper/network/component/DataComponentMaterializer.java b/src/main/java/io/papermc/paper/network/component/DataComponentMaterializer.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a413354397f64d59901fd94b02f2cb507ca555a
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/network/component/DataComponentMaterializer.java
+@@ -0,0 +1,59 @@
++package io.papermc.paper.network.component;
++
++import net.minecraft.core.component.DataComponentPatch;
++import net.minecraft.core.component.DataComponentType;
++import net.minecraft.core.component.Removed;
++import org.jspecify.annotations.Nullable;
++
++import java.util.BitSet;
++import java.util.List;
++import java.util.function.BiFunction;
++
++@SuppressWarnings({"unchecked", "rawtypes"})
++public record DataComponentMaterializer<T>(
++    DataComponentType<T> targetComponentType,
++    T defaultValue,
++    List<Step<?, T>> steps,
++    BitSet sourcedFromTypes
++) {
++
++    public static <T> DataComponentMaterializer<T> from(
++        final DataComponentType<T> targetType,
++        final T defaultValue,
++        final List<Step<?, T>> steps
++    ) {
++        final BitSet sourcedFromTypes = new BitSet();
++        for (final Step<?, T> step : steps) {
++            sourcedFromTypes.set(step.inputType.registryId());
++        }
++        return new DataComponentMaterializer<>(targetType, defaultValue, steps, sourcedFromTypes);
++    }
++
++    public record Step<O, T>(DataComponentType<O> inputType, BiFunction<O, T, T> step) {
++
++    }
++
++    public Object materializeFrom(
++        final DataComponentPatch source,
++        final @Nullable ClientDataComponentResult hints,
++        final @Nullable BitSet changedDataComponents
++    ) {
++        final Object preExistingPatchVal = source.map.get(this.targetComponentType);
++        if (preExistingPatchVal != null) return preExistingPatchVal; // We cannot materialize anything if something already exists.
++
++        // Possibly skip this if none of the steps inputs actually changed.
++        if (hints != null && !this.sourcedFromTypes.intersects(changedDataComponents)) {
++            return hints.patch().map.get(this.targetComponentType);
++        }
++
++        T outputValue = this.defaultValue;
++        for (final Step<?, T> step : this.steps) {
++            final Object value = source.map.get(step.inputType());
++            if (value == null || Removed.isRemoved(value)) continue;
++
++            outputValue = (T) ((BiFunction) step.step()).apply(value, outputValue);
++        }
++        return outputValue;
++    }
++
++}
+diff --git a/src/main/java/io/papermc/paper/network/component/ServerSideDataComponentCodec.java b/src/main/java/io/papermc/paper/network/component/ServerSideDataComponentCodec.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1f0fea197463ad0fef73f8156780e13778291753
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/network/component/ServerSideDataComponentCodec.java
+@@ -0,0 +1,97 @@
++package io.papermc.paper.network.component;
++
++import com.mojang.serialization.Codec;
++import net.minecraft.core.component.DataComponentPatch;
++import net.minecraft.core.component.DataComponentType;
++import net.minecraft.core.component.DataComponentType2ObjectMap;
++import net.minecraft.nbt.CompoundTag;
++import net.minecraft.nbt.NbtOps;
++import net.minecraft.nbt.Tag;
++import net.minecraft.world.item.component.CustomData;
++import org.jspecify.annotations.NullMarked;
++import org.jspecify.annotations.Nullable;
++
++import java.util.BitSet;
++import java.util.HashMap;
++
++@NullMarked
++public class ServerSideDataComponentCodec {
++
++    static final String DATA_PATH = "ktp:components";
++
++    private final DataComponentType<CustomData> customDataComponent;
++
++    public ServerSideDataComponentCodec(final DataComponentType<CustomData> customDataComponent) {
++        this.customDataComponent = customDataComponent;
++    }
++
++    public void encodeServerSideDataComponents(
++        final DataComponentPatch input,
++        final DataComponentPatch.Builder output,
++        final int firstServerComponentIndex,
++        final @Nullable ClientDataComponentResult hint,
++        final @Nullable BitSet changedComponents
++    ) {
++        if (firstServerComponentIndex == -1) return;
++        // Couple stages of caching apply here in best case to worst case order:
++        // 1) No server side components changed, e.g. changeComponents has no nextBit after last vanilla id
++        //    AND custom_data component did not change either. In this case we can completely reuse the hints output.
++        //
++        // Any case after this requires a copy from the hints custom_data OR the inputs custom_data, depending on if the input changed.
++        //
++        // 2) No server side component changed BUT custom_data changed. In this case we can reuse the entire encoded
++        //    DATA_PATH compound tag from the hint.
++        // 3) Some server side components changed. We now also need to partially rebuild the DATA_PATH, but can keep whatever components did not
++        //    change. Need to drop possibly previously encoded items from the DATA_PATH if they were marked as changed but are not in the input.
++        // 4) Every server component changed or we just don't have a hint.
++        final CustomData cachedData = hint != null ? (CustomData) hint.patch().map.get(customDataComponent) : null;
++        final CompoundTag cachedServerTag = cachedData != null && cachedData.getUnsafe().get(DATA_PATH) instanceof final CompoundTag ct ? ct : null;
++
++        final CompoundTag serverTag;
++        if (cachedServerTag != null && changedComponents.nextSetBit(DataComponentType2ObjectMap.LAST_VANILLA_ID + 1) == -1) { // No server components changed
++            // changed
++            if (!changedComponents.get(customDataComponent.registryId())) { // And custom data didn't either! Best case.
++                output.set(this.customDataComponent, cachedData);
++                return;
++            }
++            serverTag = cachedServerTag; // No server component changed but custom_data did so, reinsert the cached server tag.
++        } else {
++            final int size = input.map.size();
++            final DataComponentType<?>[] keys = input.map.keys();
++            final Object[] values = input.map.values();
++            serverTag = new CompoundTag(HashMap.newHashMap(size - firstServerComponentIndex));
++
++            for (int i = firstServerComponentIndex; i < size; i++) {
++                final DataComponentType<?> type = keys[i];
++                final String key = keyOf(type);
++
++                // Possibly source from cache.
++                Tag tag = (cachedServerTag != null && !changedComponents.get(type.registryId())) ? cachedServerTag.get(key) : null;
++
++                if (tag == null) tag = encodeValue(type, values[i]);
++                if (tag != null) serverTag.put(key, tag);
++            }
++        }
++
++        if (serverTag.isEmpty()) return;
++
++        final CustomData inputData = (CustomData) input.map.get(customDataComponent);
++        final CompoundTag root = inputData != null
++            ? new CompoundTag(new HashMap<>(inputData.getUnsafe().tags))
++            : new CompoundTag(HashMap.newHashMap(1));
++        root.put(DATA_PATH, serverTag);
++        output.set(customDataComponent, CustomData.ofUnsafe(root));
++    }
++
++    private static String keyOf(final DataComponentType<?> type) {
++        return type.idSinkState().registryKey().identifier().toString();
++    }
++
++    @SuppressWarnings("unchecked")
++    private static <T> @Nullable Tag encodeValue(final DataComponentType<T> type, final Object value) {
++        final Codec<T> codec = type.codec();
++        if (codec == null) return null;
++        return codec.encodeStart(NbtOps.INSTANCE, (T) value).result().orElse(null);
++    }
++
++}
+diff --git a/src/main/java/io/papermc/paper/network/component/ServerSideDataComponentType.java b/src/main/java/io/papermc/paper/network/component/ServerSideDataComponentType.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..e193946bf211196b3e1599c2778e5ed68012431e
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/network/component/ServerSideDataComponentType.java
+@@ -0,0 +1,12 @@
++package io.papermc.paper.network.component;
++
++import net.minecraft.core.component.DataComponentType;
++
++/**
++ * Marker interface for server side data components.
++ *
++ * @param <T> the type.
++ */
++public interface ServerSideDataComponentType<T> extends DataComponentType<T> {
++
++}
+diff --git a/src/main/java/io/papermc/paper/registry/PaperRegistries.java b/src/main/java/io/papermc/paper/registry/PaperRegistries.java
+index 2097c509a5a9988fe3908ab01f8d02e9f485ba57..7a31c2fd1392e4293595ab22254f39dd43a4ead9 100644
+--- a/src/main/java/io/papermc/paper/registry/PaperRegistries.java
++++ b/src/main/java/io/papermc/paper/registry/PaperRegistries.java
+@@ -10,6 +10,7 @@ import io.papermc.paper.dialog.Dialog;
+ import io.papermc.paper.dialog.PaperDialog;
+ import io.papermc.paper.entity.poi.PaperPoiType;
+ import io.papermc.paper.entity.poi.PoiTypes;
++import io.papermc.paper.registry.data.DataComponentTypeRegistryEntry;
+ import io.papermc.paper.registry.data.PaperBannerPatternRegistryEntry;
+ import io.papermc.paper.registry.data.PaperCatSoundVariantRegistryEntry;
+ import io.papermc.paper.registry.data.PaperCatTypeRegistryEntry;
+@@ -18,6 +19,7 @@ import io.papermc.paper.registry.data.PaperChickenVariantRegistryEntry;
+ import io.papermc.paper.registry.data.PaperCowSoundVariantRegistryEntry;
+ import io.papermc.paper.registry.data.PaperCowVariantRegistryEntry;
+ import io.papermc.paper.registry.data.PaperDamageTypeRegistryEntry;
++import io.papermc.paper.registry.data.PaperDataComponentTypeRegistryEntry;
+ import io.papermc.paper.registry.data.PaperDecoratedPotPatternRegistryEntry;
+ import io.papermc.paper.registry.data.PaperEnchantmentRegistryEntry;
+ import io.papermc.paper.registry.data.PaperFrogVariantRegistryEntry;
+@@ -50,6 +52,7 @@ import java.util.List;
+ import java.util.Map;
+ import java.util.Objects;
+ import net.minecraft.core.Registry;
++import net.minecraft.core.component.DataComponentType;
+ import net.minecraft.core.registries.Registries;
+ import net.minecraft.resources.ResourceKey;
+ import org.bukkit.Art;
+@@ -140,7 +143,7 @@ public final class PaperRegistries {
+             start(Registries.ATTRIBUTE, RegistryKey.ATTRIBUTE).craft(Attribute.class, CraftAttribute::new).serializationUpdater(FieldRename.ATTRIBUTE_RENAME).build(),
+             start(Registries.FLUID, RegistryKey.FLUID).craft(Fluid.class, CraftFluid::new).build(),
+             start(Registries.SOUND_EVENT, RegistryKey.SOUND_EVENT).craft(Sound.class, CraftSound::new, true).create(PaperSoundEventRegistryEntry::new, PaperSoundEventRegistryEntry.PaperBuilder::new, RegistryEntryMeta.RegistryModificationApiSupport.NONE),
+-            start(Registries.DATA_COMPONENT_TYPE, RegistryKey.DATA_COMPONENT_TYPE).craft(DataComponentTypes.class, PaperDataComponentType::of).build(),
++            start(Registries.DATA_COMPONENT_TYPE, RegistryKey.DATA_COMPONENT_TYPE).craft(DataComponentTypes.class, PaperDataComponentType::of).addable(PaperDataComponentTypeRegistryEntry::new, PaperDataComponentTypeRegistryEntry.PaperBuilder::new), // KTP - server side data components
+             start(Registries.GAME_RULE, RegistryKey.GAME_RULE).craft(GameRule.class, CraftGameRule::new).build(),
+             start(Registries.POINT_OF_INTEREST_TYPE, RegistryKey.POINT_OF_INTEREST_TYPE).craft(PoiTypes.class, PaperPoiType::new).build(),
+ 
+diff --git a/src/main/java/io/papermc/paper/registry/data/PaperDataComponentTypeRegistryEntry.java b/src/main/java/io/papermc/paper/registry/data/PaperDataComponentTypeRegistryEntry.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..405333bc9bd4bbcd3d623a27e027ae529bc95fd5
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/registry/data/PaperDataComponentTypeRegistryEntry.java
+@@ -0,0 +1,50 @@
++package io.papermc.paper.registry.data;
++
++import com.mojang.serialization.Codec;
++import io.papermc.paper.registry.PaperRegistryBuilder;
++import io.papermc.paper.registry.data.util.Conversions;
++import net.minecraft.core.component.DataComponentType;
++import org.jspecify.annotations.Nullable;
++
++import static io.papermc.paper.registry.data.util.Checks.asConfigured;
++
++public class PaperDataComponentTypeRegistryEntry<T> implements DataComponentTypeRegistryEntry<T> {
++
++    protected @Nullable Codec<T> codec;
++
++    public PaperDataComponentTypeRegistryEntry(
++        final Conversions ignoredConversions,
++        final @Nullable DataComponentType<T> internal
++    ) {
++        if (internal == null) return;
++
++        this.codec = internal.codec();
++    }
++
++    @Override
++    public Codec<T> codec() {
++        return asConfigured(this.codec, "codec");
++    }
++
++    public static final class PaperBuilder<T> extends PaperDataComponentTypeRegistryEntry<T> implements
++        Builder<T>, PaperRegistryBuilder<DataComponentType<?>, io.papermc.paper.datacomponent.DataComponentType> {
++
++        public PaperBuilder(final Conversions conversions, final @Nullable DataComponentType<T> internal) {
++            super(conversions, internal);
++        }
++
++        @SuppressWarnings("unchecked")
++        @Override
++        public <O> Builder<O> codec(final Codec<O> codec) {
++            this.codec = (Codec<T>) asConfigured(codec, "codec");
++            return (Builder<O>) this;
++        }
++
++        @Override
++        public DataComponentType<T> build() {
++            return DataComponentType.<T>builder().persistent(asConfigured(this.codec, "codec")).build();
++        }
++
++    }
++
++}
+diff --git a/src/main/java/io/papermc/paper/util/FastBitSet.java b/src/main/java/io/papermc/paper/util/FastBitSet.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..d47424568cf100ffe8d82213cbd647bdbe5e8fa1
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/util/FastBitSet.java
+@@ -0,0 +1,88 @@
++package io.papermc.paper.util;
++
++import java.util.Arrays;
++import java.util.Objects;
++
++public final class FastBitSet {
++
++    public static final int WORD_SHIFT = 6;
++
++    public long[] words;
++
++    public FastBitSet(final int initialWords) {
++        this.words = new long[initialWords];
++    }
++
++    private FastBitSet(final long[] words) {
++        this.words = words;
++    }
++
++    public boolean get(final int bit) {
++        final int wordIndex = bit >> 6;
++        return wordIndex < words.length && (words[wordIndex] & (1L << bit)) != 0L;
++    }
++
++    public void set(final int bit) {
++        final int wordIndex = toWordIndex(bit);
++        if (wordIndex >= words.length) {
++            words = Arrays.copyOf(words, wordIndex + 1);
++        }
++        words[wordIndex] |= (1L << bit);
++    }
++
++    public static int toWordIndex(final int bit) {
++        return bit >> WORD_SHIFT;
++    }
++
++    public void clear(final int bit) {
++        final int wordIndex = toWordIndex(bit);
++        if (wordIndex < words.length) {
++            words[wordIndex] &= ~(1L << bit);
++        }
++    }
++
++    public int nextSetBit(final int fromIndex) {
++        int wordIndex = fromIndex >> WORD_SHIFT;
++        if (wordIndex >= this.words.length) return -1;
++
++        long word = this.words[wordIndex] & (-1L << fromIndex);
++        while (word == 0L) {
++            if (++wordIndex == this.words.length) return -1;
++            word = this.words[wordIndex];
++        }
++        return (wordIndex << WORD_SHIFT) + Long.numberOfTrailingZeros(word);
++    }
++
++    public boolean hasNextBitSet(final int fromIndex) {
++        return this.nextSetBit(fromIndex) != -1;
++    }
++
++    public void clear() {
++        Arrays.fill(words, 0);
++    }
++
++    public FastBitSet copy() {
++        return new FastBitSet(this.words.clone());
++    }
++
++    public void copyUpTo(final FastBitSet source, final int lastBitInclusive) {
++        final int lastWordIndex = lastBitInclusive >> WORD_SHIFT;
++        final int wordCount = lastWordIndex + 1;
++
++        this.words = Arrays.copyOf(source.words, wordCount);
++        this.words[lastWordIndex] &= -1L >>> -(lastBitInclusive + 1);
++    }
++
++    @Override
++    public boolean equals(final Object o) {
++        if (o == null || getClass() != o.getClass()) return false;
++        final FastBitSet that = (FastBitSet) o;
++        return Objects.deepEquals(words, that.words);
++    }
++
++    @Override
++    public int hashCode() {
++        return Arrays.hashCode(words);
++    }
++
++}
+diff --git a/src/main/java/net/minecraft/core/component/DataComponentType2ObjectMap.java b/src/main/java/net/minecraft/core/component/DataComponentType2ObjectMap.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4acc86876529c99d5fcbbc84343c9038fc9e0ad1
+--- /dev/null
++++ b/src/main/java/net/minecraft/core/component/DataComponentType2ObjectMap.java
+@@ -0,0 +1,366 @@
++package net.minecraft.core.component;
++
++import dev.lynxplay.ktp.core.RegistryIDSink;
++import io.papermc.paper.util.FastBitSet;
++import it.unimi.dsi.fastutil.objects.ObjectIterable;
++import it.unimi.dsi.fastutil.objects.ObjectIterator;
++import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
++import org.jetbrains.annotations.TestOnly;
++import org.jspecify.annotations.NullMarked;
++import org.jspecify.annotations.Nullable;
++
++import java.util.Arrays;
++import java.util.Objects;
++import java.util.function.BiConsumer;
++import java.util.function.Predicate;
++
++/**
++ * A map implementation technically for any {@link RegistryIDSink} which offers O(1) containsKey calls
++ * and a sorted iteration.
++ */
++@NullMarked
++public class DataComponentType2ObjectMap implements ObjectIterable<Reference2ObjectMap.Entry<DataComponentType<?>, Object>> {
++
++    public static final int LAST_VANILLA_ID = 123;
++    private static final DataComponentType<?>[] EMPTY_KEYS = new DataComponentType<?>[0];
++    private static final Object[] EMPTY_VALUES = new Object[0];
++    private static final DataComponentType2ObjectMap EMPTY = new DataComponentType2ObjectMap();
++
++    private DataComponentType<?>[] keys;
++    private Object[] values;
++    private int size;
++    private final FastBitSet containedKeys;
++
++    private DataComponentType2ObjectMap(
++        final DataComponentType<?>[] keys,
++        final Object[] values,
++        final int size,
++        final FastBitSet containedKeys
++    ) {
++        this.keys = keys;
++        this.values = values;
++        this.size = size;
++        this.containedKeys = containedKeys;
++    }
++
++    public DataComponentType2ObjectMap() {
++        this(EMPTY_KEYS, EMPTY_VALUES, 0, new FastBitSet(0));
++    }
++
++    public static DataComponentType2ObjectMap emptyMap() {
++        return EMPTY;
++    }
++
++    public static DataComponentType2ObjectMap newMapWithSize(final int initialCapacity) {
++        if (initialCapacity <= 0) return new DataComponentType2ObjectMap();
++        return new DataComponentType2ObjectMap(
++            new DataComponentType<?>[initialCapacity],
++            new Object[initialCapacity],
++            0,
++            new FastBitSet(0)
++        );
++    }
++
++    public DataComponentType<?>[] keys() {
++        return this.keys;
++    }
++
++    public Object[] values() {
++        return this.values;
++    }
++
++    /**
++     * Computes the index at which the passed data component type lives or would live.
++     * It does so by simply counting the bits in the containedKeys bitset which are set before the
++     * bit corresponding to the registry id of the data component.
++     *
++     * @param registryId the registry id of the type.
++     *
++     * @return the index at which this data component would be stored with the current map state.
++     */
++    private int computeIndex(final int registryId) {
++        final long[] words = this.containedKeys.words;
++        final int wordIndex = registryId >> FastBitSet.WORD_SHIFT;
++
++        if (wordIndex >= words.length) return this.size;
++
++        final long singleBitMask = 1L << registryId;
++        int bitsSetPrior = Long.bitCount(words[wordIndex] & (singleBitMask - 1L));
++
++        for (int priorWordIdx = 0; priorWordIdx < wordIndex; priorWordIdx++) {
++            bitsSetPrior += Long.bitCount(words[priorWordIdx]);
++        }
++
++        return bitsSetPrior;
++    }
++
++    public boolean containsServerSideDataComponents() {
++        return containedKeys.hasNextBitSet(LAST_VANILLA_ID + 1);
++    }
++
++    public int findFirstServerComponentIndex() {
++        return !containsServerSideDataComponents() ? -1 : computeIndex(containedKeys.nextSetBit(LAST_VANILLA_ID + 1));
++    }
++
++    public boolean containsKey(final DataComponentType<?> type) {
++        return containsKey(type.registryId());
++    }
++
++    private boolean containsKey(final int registryId) {
++        return this.containedKeys.get(registryId);
++    }
++
++    public <T> @Nullable Object get(final DataComponentType<? extends T> type) {
++        final int registryId = type.registryId();
++        if (!this.containedKeys.get(registryId)) return null;
++
++        return this.values[this.computeIndex(registryId)];
++    }
++
++    @TestOnly
++    public <T> @Nullable T getAndCast(final DataComponentType<? extends T> type) {
++        return (T) get(type);
++    }
++
++    public <T> @Nullable Object put(final DataComponentType<T> type, final Object value) {
++        final int registryId = type.registryId();
++        final int index = this.computeIndex(registryId);
++        if (this.containedKeys.get(registryId)) {
++            final Object prev = this.values[index];
++            this.values[index] = value;
++            return prev;
++        }
++
++        final int oldSize = this.size;
++        this.ensureCapacity(++this.size);
++        insertAt(this.keys, oldSize, index, type);
++        insertAt(this.values, oldSize, index, value);
++
++        this.containedKeys.set(registryId);
++        return null;
++    }
++
++    public <T> @Nullable Object remove(final DataComponentType<T> type) {
++        final int registryId = type.registryId();
++        if (!this.containedKeys.get(registryId)) return null;
++
++        final int index = this.computeIndex(registryId);
++        removeAt(this.keys, --this.size, index);
++        final Object prev = removeAt(this.values, this.size, index);
++
++        this.containedKeys.clear(registryId);
++        return prev;
++    }
++
++    public void clear() {
++        Arrays.fill(this.keys, 0, this.size, null);
++        Arrays.fill(this.values, 0, this.size, null);
++        this.size = 0;
++        this.containedKeys.clear();
++    }
++
++    public void putAll(final DataComponentType2ObjectMap map) {
++        final int otherSize = map.size;
++        if (otherSize == 0) return;
++
++        for (int i = 0; i < otherSize; i++) {
++            this.put(map.keys[i], map.values[i]);
++        }
++    }
++
++    public DataComponentType2ObjectMap copy() {
++        if (this.size == 0) return new DataComponentType2ObjectMap();
++
++        return new DataComponentType2ObjectMap(
++            Arrays.copyOf(this.keys, this.size),
++            Arrays.copyOf(this.values, this.size),
++            this.size,
++            this.containedKeys.copy()
++        );
++    }
++
++    public DataComponentType2ObjectMap copyWithout(final Predicate<DataComponentType<?>> test) {
++        final int oldSize = this.size;
++        if (oldSize == 0) return new DataComponentType2ObjectMap();
++
++        final DataComponentType<?>[] newKeys = new DataComponentType<?>[oldSize];
++        final Object[] newVals = new Object[oldSize];
++        final FastBitSet newBits = this.containedKeys.copy();
++
++        int newSize = 0;
++        for (int i = 0; i < oldSize; i++) {
++            final DataComponentType<?> key = this.keys[i];
++            if (!test.test(key)) {
++                newKeys[newSize] = key;
++                newVals[newSize] = this.values[i];
++                newSize++;
++            } else {
++                newBits.clear(key.registryId());
++            }
++        }
++        return new DataComponentType2ObjectMap(newKeys, newVals, newSize, newBits);
++    }
++
++    public boolean isEmpty() {
++        return this.size == 0;
++    }
++
++    public int size() {
++        return this.size;
++    }
++
++    public void forEach(final BiConsumer<DataComponentType<?>, Object> consumer) {
++        for (int i = 0; i < this.size; i++) {
++            consumer.accept(this.keys[i], this.values[i]);
++        }
++    }
++
++    public void diff(final DataComponentType2ObjectMap other, final java.util.BitSet out) {
++        if (this == other) return;
++
++        final DataComponentType<?>[] thisKeys = this.keys;
++        final Object[] thisValues = this.values;
++        final int thisSize = this.size;
++
++        final DataComponentType<?>[] otherKeys = other.keys;
++        final Object[] otherValues = other.values;
++        final int otherSize = other.size;
++
++        int thisIndex = 0;
++        int otherIndex = 0;
++        while (thisIndex < thisSize && otherIndex < otherSize) {
++            final int thisId = thisKeys[thisIndex].registryId();
++            final int otherId = otherKeys[otherIndex].registryId();
++
++            if (thisId == otherId) {
++                final Object thisValue = thisValues[thisIndex++];
++                final Object otherValue = otherValues[otherIndex++];
++                if (thisValue != otherValue && !Objects.equals(thisValue, otherValue)) out.set(thisId);
++            } else if (thisId < otherId) {
++                out.set(thisId);
++                thisIndex++;
++            } else {
++                out.set(otherId);
++                otherIndex++;
++            }
++        }
++
++        while (thisIndex < thisSize) out.set(thisKeys[thisIndex++].registryId());
++        while (otherIndex < otherSize) out.set(otherKeys[otherIndex++].registryId());
++    }
++
++    // Copied from fast util
++    private void ensureCapacity(final int minCapacity) {
++        final int oldCap = this.keys.length;
++        if (minCapacity <= oldCap) return;
++
++        final int newCap = Math.max(minCapacity, Math.max(4, oldCap + (oldCap >> 1)));
++        this.keys = Arrays.copyOf(this.keys, newCap);
++        this.values = Arrays.copyOf(this.values, newCap);
++    }
++
++    public void setToPrefixList(final DataComponentType2ObjectMap parent, final int endIndexExclusive) {
++        this.size = endIndexExclusive;
++        if (this.size == 0) {
++            this.keys = EMPTY_KEYS;
++            this.values = EMPTY_VALUES;
++            this.containedKeys.clear();
++            return;
++        }
++
++        this.keys = Arrays.copyOf(parent.keys, this.size);
++        this.values = Arrays.copyOf(parent.values, this.size);
++
++        final int furthestBitToCopy = parent.keys[this.size - 1].registryId();
++        this.containedKeys.copyUpTo(parent.containedKeys, furthestBitToCopy);
++    }
++
++    // Copied from fast util
++    private static <T> void insertAt(final T[] array, final int size, final int index, final T element) {
++        if (index != size) System.arraycopy(array, index, array, index + 1, size - index);
++        array[index] = element;
++    }
++
++    // Copied from fast util
++    private static <T> T removeAt(final T[] array, final int size, final int index) {
++        final T old = array[index];
++        if (index != size) System.arraycopy(array, index + 1, array, index, size - index);
++        array[size] = null;
++        return old;
++    }
++
++    @Override
++    public boolean equals(final Object o) {
++        if (o == null || getClass() != o.getClass()) return false;
++        final DataComponentType2ObjectMap map = (DataComponentType2ObjectMap) o;
++        return Arrays.equals(keys, map.keys)
++            && Arrays.equals(values, map.values)
++            && Objects.equals(containedKeys, map.containedKeys);
++    }
++
++    @Override
++    public int hashCode() {
++        return Objects.hash(Arrays.hashCode(keys), Arrays.hashCode(values), containedKeys);
++    }
++
++    @Override
++    public String toString() {
++        final StringBuilder builder = new StringBuilder();
++        builder.append("DataComponentType2ObjectMap{");
++        for (int i = 0; i < this.size; i++) {
++            builder.append(this.keys[i].idSinkState().registryKey().identifier().toShortString());
++            builder.append(":");
++            builder.append(this.values[i]);
++            builder.append(", ");
++        }
++        if (!this.isEmpty()) builder.delete(builder.length() - ", ".length(), builder.length());
++        builder.append("}");
++        return builder.toString();
++    }
++
++    @Override
++    public ObjectIterator<Reference2ObjectMap.Entry<DataComponentType<?>, Object>> iterator() {
++        return new Iter();
++    }
++
++    public class Iter implements ObjectIterator<Reference2ObjectMap.Entry<DataComponentType<?>, Object>> {
++
++        private final MutableEntry entry = new MutableEntry();
++
++        @Override
++        public boolean hasNext() {
++            return entry.index + 1 < DataComponentType2ObjectMap.this.size;
++        }
++
++        @Override
++        public Reference2ObjectMap.Entry<DataComponentType<?>, Object> next() {
++            entry.index++;
++            return entry;
++        }
++
++    }
++
++    class MutableEntry implements Reference2ObjectMap.Entry<DataComponentType<?>, Object> {
++
++        private int index = -1;
++
++        @Override
++        public DataComponentType<?> getKey() {
++            return DataComponentType2ObjectMap.this.keys[index];
++        }
++
++        @Override
++        public Object getValue() {
++            return DataComponentType2ObjectMap.this.values[index];
++        }
++
++        @Override
++        public Object setValue(final Object value) {
++            final Object prev = DataComponentType2ObjectMap.this.values[index];
++            DataComponentType2ObjectMap.this.values[index] = value;
++            return prev;
++        }
++
++    }
++
++}
+diff --git a/src/main/java/org/bukkit/craftbukkit/inventory/CraftMetaItem.java b/src/main/java/org/bukkit/craftbukkit/inventory/CraftMetaItem.java
+index 374aefd89ba5732537664b409f7e7089e9119438..7e112112d7feaf04bd602d402506e0396306a948 100644
+--- a/src/main/java/org/bukkit/craftbukkit/inventory/CraftMetaItem.java
++++ b/src/main/java/org/bukkit/craftbukkit/inventory/CraftMetaItem.java
+@@ -547,8 +547,7 @@ public class CraftMetaItem implements ItemMeta, Damageable, Repairable, BlockDat
+             extraHandledComponents.addAll(handledComponents);
+             handledComponents = extraHandledComponents;
+         }
+-        Set<Map.Entry<DataComponentType<?>, Object>> keys = patch.map.entrySet();
+-        for (Map.Entry<DataComponentType<?>, Object> key : keys) {
++        for (Map.Entry<DataComponentType<?>, Object> key : patch.map) { // KTP - server side data components
+             final Object value = key.getValue();
+             if (!handledComponents.contains(key.getKey())) {
+                 if (Removed.isNotRemoved(value)) {
+@@ -776,7 +775,7 @@ public class CraftMetaItem implements ItemMeta, Damageable, Repairable, BlockDat
+                 });
+                 this.unhandledTags.copy(unhandledPatch.forget(type -> type == CraftMetaItem.CAN_PLACE_ON.TYPE || type == CraftMetaItem.CAN_BREAK.TYPE));
+ 
+-                for (Entry<DataComponentType<?>, Object> entry : unhandledPatch.map.entrySet()) {
++                for (Entry<DataComponentType<?>, Object> entry : unhandledPatch.map) { // KTP - server side data components
+                     // Move removed unhandled tags to dedicated removedTags
+                     if (Removed.isRemoved(entry.getValue())) {
+                         DataComponentType<?> key = entry.getKey();
+@@ -1053,7 +1052,7 @@ public class CraftMetaItem implements ItemMeta, Damageable, Repairable, BlockDat
+             tag.put(CraftMetaItem.CAN_BREAK, new net.minecraft.world.item.AdventureModePredicate(this.canBreakPredicates));
+         }
+ 
+-        for (Map.Entry<DataComponentType<?>, Object> e : this.unhandledTags.build().map.entrySet()) {
++        for (Map.Entry<DataComponentType<?>, Object> e : this.unhandledTags.build().map) { // KTP - server side data components
+             final Object value = e.getValue();
+             if (Removed.isNotRemoved(value)) {
+                 tag.builder.set((DataComponentType) e.getKey(), value);
+@@ -1877,7 +1876,7 @@ public class CraftMetaItem implements ItemMeta, Damageable, Repairable, BlockDat
+         DynamicOps<net.minecraft.nbt.Tag> ops = CraftRegistry.getMinecraftRegistry().createSerializationContext(NbtOps.INSTANCE);
+         StringJoiner componentString = new StringJoiner(",", "[", "]");
+ 
+-        for (Entry<DataComponentType<?>, Object> entry : patch.map.entrySet()) {
++        for (Entry<DataComponentType<?>, Object> entry : patch.map) { // KTP - server side data components
+             DataComponentType<?> type = entry.getKey();
+             if (type.isTransient()) {
+                 continue;
+diff --git a/src/test/java/io/papermc/paper/network/component/ClientDataComponentPipelineSuitelessTest.java b/src/test/java/io/papermc/paper/network/component/ClientDataComponentPipelineSuitelessTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..3ec2ca38daf2498903e0a3b8a4aba725654c0853
+--- /dev/null
++++ b/src/test/java/io/papermc/paper/network/component/ClientDataComponentPipelineSuitelessTest.java
+@@ -0,0 +1,90 @@
++package io.papermc.paper.network.component;
++
++import com.mojang.serialization.Codec;
++import net.minecraft.core.component.DataComponentPatch;
++import net.minecraft.core.component.DataComponentType;
++import net.minecraft.nbt.CompoundTag;
++import net.minecraft.nbt.IntTag;
++import net.minecraft.nbt.StringTag;
++import net.minecraft.resources.Identifier;
++import net.minecraft.world.item.component.CustomData;
++import org.junit.jupiter.api.Test;
++
++import java.util.Collections;
++import java.util.Map;
++
++import static io.papermc.paper.network.component.DataComponentTestHelper.component;
++import static io.papermc.paper.network.component.ServerSideDataComponentCodec.DATA_PATH;
++import static net.minecraft.core.component.DataComponentType2ObjectMap.LAST_VANILLA_ID;
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertFalse;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++class ClientDataComponentPipelineSuitelessTest {
++
++    private final DataComponentType<CustomData> customDataType = component(
++        CustomData.CODEC,
++        0,
++        Identifier.parse("minecraft:custom_data")
++    );
++
++    @Test
++    public void testEncodingIntoExistingCustomData() {
++        final DataComponentType<String> vanilla = component(Codec.STRING, LAST_VANILLA_ID, Identifier.parse("minecraft:string"));
++        final DataComponentType<String> exampleTypeA = component(Codec.STRING, LAST_VANILLA_ID + 1, Identifier.parse("test:string"));
++        final DataComponentType<Integer> exampleTypeB = component(Codec.INT, LAST_VANILLA_ID + 2, Identifier.parse("test:int"));
++        final DataComponentPatch test = DataComponentPatch.builder()
++            .set(vanilla, "Vanilla")
++            .set(customDataType, CustomData.of(new CompoundTag(Map.of("pdc", new CompoundTag()))))
++            .set(exampleTypeA, "Test")
++            .set(exampleTypeB, 10)
++            .build();
++
++        final ClientDataComponentPipeline pipeline = new ClientDataComponentPipeline(
++            Collections.emptyList(),
++            new ServerSideDataComponentCodec(customDataType)
++        );
++        final ClientDataComponentResult result = pipeline.toClient(test, null);
++        final DataComponentPatch resultPatch = result.patch();
++
++        assertEquals(2, result.patch().size());
++        assertEquals("Vanilla", resultPatch.map.get(vanilla));
++        assertEquals(
++            CustomData.of(new CompoundTag(Map.of(
++                DATA_PATH, new CompoundTag(Map.of(
++                    "test:string", StringTag.valueOf("Test"),
++                    "test:int", IntTag.valueOf(10)
++                )),
++                "pdc", new CompoundTag()
++            ))),
++            resultPatch.map.get(customDataType)
++        );
++
++        // Assert noop full cache of custom_data
++        final ClientDataComponentResult secondRun = pipeline.toClient(test, result);
++        assertTrue(result.patch().map.get(customDataType) == secondRun.patch().map.get(customDataType));
++
++        // Assert full reuse of ktp components tag
++        final DataComponentPatch.Builder builder = DataComponentPatch.builder();
++        builder.copy(test);
++        builder.set(customDataType, test.map.getAndCast(customDataType).update(t -> t.put("pdc", StringTag.valueOf("pdcVal"))));
++        final ClientDataComponentResult runWithItemCustomDataChange = pipeline.toClient(builder.build(), result);
++        assertEquals(
++            CustomData.of(new CompoundTag(Map.of(
++                DATA_PATH, new CompoundTag(Map.of(
++                    "test:string", StringTag.valueOf("Test"),
++                    "test:int", IntTag.valueOf(10)
++                )),
++                "pdc", StringTag.valueOf("pdcVal")
++            ))),
++            runWithItemCustomDataChange.patch().map.get(customDataType)
++        );
++        assertFalse(runWithItemCustomDataChange.patch().map.get(customDataType) == secondRun.patch().map.get(customDataType));
++        assertFalse(runWithItemCustomDataChange.patch().map.getAndCast(customDataType).getUnsafe() == secondRun.patch().map.getAndCast(customDataType).getUnsafe());
++        assertTrue(
++            runWithItemCustomDataChange.patch().map.getAndCast(customDataType).getUnsafe().get(DATA_PATH) ==
++                secondRun.patch().map.getAndCast(customDataType).getUnsafe().get(DATA_PATH)
++        );
++    }
++
++}
+diff --git a/src/test/java/io/papermc/paper/network/component/DataComponentMaterializerSuitelessTest.java b/src/test/java/io/papermc/paper/network/component/DataComponentMaterializerSuitelessTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..ee57a9830374379b23931d98a9a67bd48d0ed1f1
+--- /dev/null
++++ b/src/test/java/io/papermc/paper/network/component/DataComponentMaterializerSuitelessTest.java
+@@ -0,0 +1,61 @@
++package io.papermc.paper.network.component;
++
++import com.mojang.serialization.Codec;
++import com.mojang.serialization.Encoder;
++import net.minecraft.core.component.DataComponentPatch;
++import net.minecraft.core.component.DataComponentType;
++import net.minecraft.network.chat.Component;
++import net.minecraft.world.item.component.ItemLore;
++import org.junit.jupiter.api.Test;
++
++import java.util.List;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++
++class DataComponentMaterializerSuitelessTest {
++
++    @Test
++    void testBothAvailable() {
++        final TestState testState = TestState.create();
++
++        final ItemLore output = (ItemLore) testState.materializer.materializeFrom(
++            DataComponentPatch.builder()
++                .set(testState.sourceA, "Test A")
++                .set(testState.sourceB, 10)
++                .build(),
++            null,
++            null
++        );
++
++        assertEquals(2, output.lines().size());
++        assertEquals(Component.literal("Test A"), output.lines().getFirst());
++        assertEquals(Component.literal("10"), output.lines().get(1));
++    }
++
++    record TestState(
++        DataComponentType<ItemLore> loreType,
++        DataComponentType<String> sourceA,
++        DataComponentType<Integer> sourceB,
++        DataComponentMaterializer<ItemLore> materializer
++    ) {
++
++        public static TestState create() {
++            final DataComponentType<ItemLore> loreType = DataComponentTestHelper.component();
++            final DataComponentType<String> sourceA = DataComponentTestHelper.component();
++            final DataComponentType<Integer> sourceB = DataComponentTestHelper.component();
++            return new TestState(
++                loreType, sourceA, sourceB,
++                DataComponentMaterializer.from(
++                    loreType,
++                    ItemLore.EMPTY,
++                    List.of(
++                        new DataComponentMaterializer.Step<>(sourceA, (s, itemLore) -> itemLore.withLineAdded(Component.literal(s))),
++                        new DataComponentMaterializer.Step<>(sourceB, (s, itemLore) -> itemLore.withLineAdded(Component.literal(String.valueOf(s))))
++                    )
++                )
++            );
++        }
++
++    }
++
++}
+diff --git a/src/test/java/io/papermc/paper/network/component/DataComponentTestHelper.java b/src/test/java/io/papermc/paper/network/component/DataComponentTestHelper.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4e369825174adba1b32d738da800d396b07712b4
+--- /dev/null
++++ b/src/test/java/io/papermc/paper/network/component/DataComponentTestHelper.java
+@@ -0,0 +1,61 @@
++package io.papermc.paper.network.component;
++
++import com.mojang.serialization.Codec;
++import dev.lynxplay.ktp.core.RegistryIDSinkState;
++import net.minecraft.core.component.DataComponentType;
++import net.minecraft.core.registries.Registries;
++import net.minecraft.network.RegistryFriendlyByteBuf;
++import net.minecraft.network.codec.ByteBufCodecs;
++import net.minecraft.network.codec.StreamCodec;
++import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceKey;
++
++public class DataComponentTestHelper {
++
++    private static <T> Codec<T> nullCodec() {
++        return Codec.STRING.xmap(s -> null, _ -> "null");
++    }
++
++    public static <T> DataComponentType<T> component() {
++        return component(nullCodec());
++    }
++
++    public static <T> DataComponentType<T> component(final Codec<T> codec) {
++        return new FakeDataComponent<>(
++            codec,
++            ByteBufCodecs.fromCodecTrusted(codec),
++            new RegistryIDSinkState()
++        );
++    }
++
++    public static <T> DataComponentType<T> component(final int registryId) {
++        return component(nullCodec(), registryId);
++    }
++
++    public static <T> DataComponentType<T> component(final Codec<T> codec, final int registryId) {
++        return component(codec, registryId, Identifier.tryParse("test:" + registryId));
++    }
++
++    public static <T> DataComponentType<T> component(final Codec<T> codec, final int registryId, final Identifier identifier) {
++        final DataComponentType<T> component = component(codec);
++        component.idSinkState().bind(
++            ResourceKey.create(Registries.DATA_COMPONENT_TYPE, identifier),
++            registryId
++        );
++        return component;
++    }
++
++    record FakeDataComponent<T>(
++        Codec<T> codec,
++        StreamCodec<? super RegistryFriendlyByteBuf, T> streamCodec,
++        RegistryIDSinkState idSinkState
++    ) implements DataComponentType<T> {
++
++        @Override
++        public boolean ignoreSwapAnimation() {
++            return false;
++        }
++
++    }
++
++}
+diff --git a/src/test/java/io/papermc/paper/network/component/EnsureLastDataComponentUpdatedTest.java b/src/test/java/io/papermc/paper/network/component/EnsureLastDataComponentUpdatedTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..5a052cae617f9f300cda99aed2e214803349bee1
+--- /dev/null
++++ b/src/test/java/io/papermc/paper/network/component/EnsureLastDataComponentUpdatedTest.java
+@@ -0,0 +1,20 @@
++package io.papermc.paper.network.component;
++
++import net.minecraft.core.component.DataComponentType2ObjectMap;
++import net.minecraft.core.registries.BuiltInRegistries;
++import org.bukkit.support.environment.AllFeatures;
++import org.junit.jupiter.api.Assertions;
++import org.junit.jupiter.api.Test;
++
++@AllFeatures
++public class EnsureLastDataComponentUpdatedTest {
++
++    @Test
++    public void testConstantSame() {
++        Assertions.assertEquals(
++            BuiltInRegistries.DATA_COMPONENT_TYPE.asHolderIdMap().size(),
++            DataComponentType2ObjectMap.LAST_VANILLA_ID
++        );
++    }
++
++}
+diff --git a/src/test/java/net/minecraft/core/component/DataComponentType2ObjectMapSuitelessTest.java b/src/test/java/net/minecraft/core/component/DataComponentType2ObjectMapSuitelessTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..13bf7fb2217cbd695e2e8ee008d4e036371b0778
+--- /dev/null
++++ b/src/test/java/net/minecraft/core/component/DataComponentType2ObjectMapSuitelessTest.java
+@@ -0,0 +1,81 @@
++package net.minecraft.core.component;
++
++import com.google.common.collect.Iterators;
++import dev.lynxplay.ktp.core.RegistryIDSink;
++import org.junit.jupiter.api.Test;
++import org.mockito.Mockito;
++
++import java.util.Comparator;
++import java.util.List;
++import java.util.stream.Stream;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertNull;
++
++class DataComponentType2ObjectMapSuitelessTest {
++
++    private record TestState(
++        DataComponentType<?> lore,
++        DataComponentType<?> customName,
++        DataComponentType<?> damage
++    ) {
++
++        public static TestState create() {
++            return new TestState(type(25), type(100), type(230));
++        }
++
++        private static DataComponentType<?> type(final int id) {
++            final DataComponentType<?> mock = Mockito.mock(DataComponentType.class);
++            Mockito.when(mock.registryId()).thenReturn(id);
++            return mock;
++        }
++
++        public Stream<DataComponentType<?>> types() {
++            return Stream.of(lore, damage, customName);
++        }
++
++    }
++
++    @Test
++    public void testGetAndSet() {
++        final TestState testState = TestState.create();
++        final DataComponentType2ObjectMap map = new DataComponentType2ObjectMap();
++
++        assertNull(map.get(testState.damage()));
++        map.put(testState.damage(), 10);
++        assertEquals(10, map.get(testState.damage()));
++        map.remove(testState.damage());
++        assertNull(map.get(testState.damage()));
++    }
++
++    @Test
++    public void ensureIterationOrder() {
++        final TestState testState = TestState.create();
++        final List<DataComponentType<?>> types = testState.types()
++            .sorted(Comparator.comparingInt(RegistryIDSink::registryId))
++            .toList();
++
++        final DataComponentType2ObjectMap inverseAdded = new DataComponentType2ObjectMap();
++        for (final DataComponentType<?> dataComponentType : types.reversed()) {
++            inverseAdded.put(dataComponentType, "test");
++        }
++
++        assertEquals(3, inverseAdded.size());
++        for (int i = 0; i < types.size(); i++) {
++            assertEquals(types.get(i), Iterators.get(inverseAdded.iterator(), i).getKey());
++        }
++    }
++
++    @Test
++    public void testCopyWithout() {
++        final TestState testState = TestState.create();
++        final DataComponentType2ObjectMap map = new DataComponentType2ObjectMap();
++
++        testState.types().forEach(t -> map.put(t, "Test"));
++        final DataComponentType2ObjectMap copyWithout = map.copyWithout(t -> t == testState.lore);
++        assertEquals("Test", copyWithout.get(testState.customName));
++        assertEquals("Test", copyWithout.get(testState.damage));
++        assertNull(copyWithout.get(testState.lore));
++    }
++
++}

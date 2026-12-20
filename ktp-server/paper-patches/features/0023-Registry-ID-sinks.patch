@@ -11,10 +11,10 @@ types, which can be based on BitSet and Object arrays respectively.
 
 diff --git a/src/main/java/dev/lynxplay/ktp/core/RegistryIDSink.java b/src/main/java/dev/lynxplay/ktp/core/RegistryIDSink.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..109ab4b68b26bfad41916eceb15bd40c9b7ad196
+index 0000000000000000000000000000000000000000..8c93648f1c84a8829dc2f0b851a9544de9c6e437
 --- /dev/null
 +++ b/src/main/java/dev/lynxplay/ktp/core/RegistryIDSink.java
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,14 @@
 +package dev.lynxplay.ktp.core;
 +
 +/**
@@ -25,6 +25,9 @@ index 0000000000000000000000000000000000000000..109ab4b68b26bfad41916eceb15bd40c
 +
 +    RegistryIDSinkState idSinkState();
 +
++    default int registryId() {
++        return idSinkState().registryId();
++    }
 +}
 diff --git a/src/main/java/dev/lynxplay/ktp/core/RegistryIDSinkState.java b/src/main/java/dev/lynxplay/ktp/core/RegistryIDSinkState.java
 new file mode 100644

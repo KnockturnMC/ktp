@@ -1,0 +1,8 @@
+name: ktp-test-plugin
+version: ${version}
+main: dev.lynxplay.ktp.testplugin.TestPlugin
+description: KTP testing plugin
+author: KTP
+api-version: "26.4.1"
+load: STARTUP
+bootstrapper: "dev.lynxplay.ktp.testplugin.TestBootstrap"
