@@ -11,7 +11,7 @@ The visibility api introduced by bukkit is implemented with a
 pre-computed filtered list of effective trackers on the seen by tracker.
 
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..11c26da52dcaea158e3c3b8c24df31821aa55820 100644
+index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..42e6055485cb6958ddcf3fa641e4dca421e9db6f 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -1246,11 +1246,11 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
@@ -144,7 +144,7 @@ index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..11c26da52dcaea158e3c3b8c24df3182
              }
          }
  
-@@ -1445,6 +1424,25 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1445,6 +1424,24 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
              return ChunkMap.this.level.getServer().getScaledTrackingDistance(range);
          }
  
@@ -156,7 +156,6 @@ index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..11c26da52dcaea158e3c3b8c24df3182
 +
 +            ChunkMap.this.level.debugSynchronizers().startTrackingEntity(serverPlayer, this.entity);
 +            this.serverEntity.addPairing(serverPlayer, trackerData);
-+            this.serverEntity.onPlayerAdd(); // Paper - fix desync when a player is added to the tracker
 +        }
 +
 +        public void removePairing(final ServerPlayer serverPlayer) {
