@@ -7,7 +7,7 @@ This commit contains any form of adventure additions done by the ktp
 server software.
 
 diff --git a/src/main/java/org/bukkit/inventory/meta/ItemMeta.java b/src/main/java/org/bukkit/inventory/meta/ItemMeta.java
-index d4ca244f38556df1ecafee0d2ce0ad703e828524..655816664b5f0319b07e926aa9371c48f349e968 100644
+index d2c4452a1df096592f8b47d6f489fa85a9bc78b1..39502367ed07d5b7ff45d84803241399eaa04e8e 100644
 --- a/src/main/java/org/bukkit/inventory/meta/ItemMeta.java
 +++ b/src/main/java/org/bukkit/inventory/meta/ItemMeta.java
 @@ -103,6 +103,18 @@ public interface ItemMeta extends Cloneable, ConfigurationSerializable, Persiste
@@ -29,7 +29,7 @@ index d4ca244f38556df1ecafee0d2ce0ad703e828524..655816664b5f0319b07e926aa9371c48
      /**
       * Gets the display name that is set.
       * <p>
-@@ -269,6 +281,28 @@ public interface ItemMeta extends Cloneable, ConfigurationSerializable, Persiste
+@@ -270,6 +282,28 @@ public interface ItemMeta extends Cloneable, ConfigurationSerializable, Persiste
      void lore(final @Nullable List<? extends net.kyori.adventure.text.Component> lore);
      // Paper end
  

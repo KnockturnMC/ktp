@@ -6,10 +6,10 @@ Subject: [PATCH] Option to not send join message
 Less footprint than an additional plugin just to disable this.
 
 diff --git a/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java b/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java
-index f904f96f25c0acd0fc4f78643ac3da0dfb28cd22..6ce90f83177aff39ebe356a250f22ad4ffed9edb 100644
+index 9ec4bda3e8931839ea932aae404a0ab97256982b..d78713618d8688eac106537add16a015ccf48095 100644
 --- a/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java
 +++ b/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java
-@@ -233,6 +233,10 @@ public class GlobalConfiguration extends ConfigurationPart {
+@@ -361,6 +361,10 @@ public class GlobalConfiguration extends ConfigurationPart {
          @Comment("This setting controls if the server should consider a message with an invalid or missing signature as unsigned or not")
          public boolean considerInvalidMessageSignatureAsUnsigned = false;
          // KTP end - invalid signature unsigned message fallback

@@ -385,10 +385,10 @@ index 0000000000000000000000000000000000000000..6af66024b8c8adf7aac86578581cff8e
 +
 +}
 diff --git a/src/main/java/org/bukkit/Bukkit.java b/src/main/java/org/bukkit/Bukkit.java
-index 70341319ef4727fffd598d2792cb8aa73c3aafea..58045b8146d053db7b61892ab62546d5082e0853 100644
+index 67f2a707849f5b270141ca0f5b0fdf759c841609..95123aa3eb868647f0d4d45998db61dbf99ff9aa 100644
 --- a/src/main/java/org/bukkit/Bukkit.java
 +++ b/src/main/java/org/bukkit/Bukkit.java
-@@ -2917,6 +2917,15 @@ public final class Bukkit {
+@@ -2923,6 +2923,15 @@ public final class Bukkit {
          return server.getPotionBrewer();
      }
      // Paper end
@@ -405,11 +405,11 @@ index 70341319ef4727fffd598d2792cb8aa73c3aafea..58045b8146d053db7b61892ab62546d5
      // Paper start - Folia region threading API
      /**
 diff --git a/src/main/java/org/bukkit/Server.java b/src/main/java/org/bukkit/Server.java
-index cabdc9a2be761d3500739d0bf48113d318985ddd..8ae6de4602bba95b342f44a7fe19b900c8008bfd 100644
+index 832dd1f220458b04314558fb08c8dad51a206ef2..e62f6ab67497a2afef36ee99dc3bab9cfdbccaff 100644
 --- a/src/main/java/org/bukkit/Server.java
 +++ b/src/main/java/org/bukkit/Server.java
 @@ -2809,4 +2809,12 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
-      * @return The contact information, or null if not set
+      * @return The contact information, or {@code null} if not set
       */
      @Nullable String getContact();
 +

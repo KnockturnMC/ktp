@@ -426,7 +426,7 @@ index 0000000000000000000000000000000000000000..454b0e47c14103e05b5efdf88ccce965
 +
 +}
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 5b60f37c0edace465a696657dc7ee4452374bf91..d811b413170b3b107e03a24e4c292fc520679f9e 100644
+index a4874a39e67f510477061039935002f9c862996d..d7ff250e54e34e91f4ee3e7c440d44c271860ce8 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 @@ -374,6 +374,7 @@ public final class CraftServer implements Server {
@@ -445,7 +445,7 @@ index 5b60f37c0edace465a696657dc7ee4452374bf91..d811b413170b3b107e03a24e4c292fc5
      }
  
      public void applyPaperConfiguration() {
-@@ -2876,4 +2878,14 @@ public final class CraftServer implements Server {
+@@ -2869,4 +2871,14 @@ public final class CraftServer implements Server {
      public String getContact() {
          return this.console.statusContactDetails();
      }

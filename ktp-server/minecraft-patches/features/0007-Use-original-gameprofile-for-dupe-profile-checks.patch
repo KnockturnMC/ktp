@@ -11,7 +11,7 @@ kicked.
 Instead, check the initial game profile of the player during join.
 
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 75e4dc769d4e58f25455863c3acfd58c68e1cd53..530b7742d3fa51dfff4b712f0fd822f81d920f70 100644
+index a5e7dfa72ca4a9858eed1761176daf615c2c4a25..09a3d4bc9690670f0f11b1bb33174f27b237b726 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -578,7 +578,7 @@ public abstract class PlayerList {
@@ -24,10 +24,10 @@ index 75e4dc769d4e58f25455863c3acfd58c68e1cd53..530b7742d3fa51dfff4b712f0fd822f8
              }
          }
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 00075e6e2efaebfb92c3a734c460bdc26af72aad..c4cc709dd6b3004855b99113222bb49a96044d31 100644
+index 77cd6e5267dd6dbb355051f0368237c70868583e..0b140a491cd5d42fdd4a6d81e88d368473fc9ec2 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -194,6 +194,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -196,6 +196,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          return (org.bukkit.craftbukkit.entity.CraftHumanEntity) super.getBukkitEntity();
      }
      // CraftBukkit end
@@ -35,7 +35,7 @@ index 00075e6e2efaebfb92c3a734c460bdc26af72aad..c4cc709dd6b3004855b99113222bb49a
  
      public Player(final Level level, final GameProfile gameProfile) {
          super(EntityTypes.PLAYER, level);
-@@ -202,6 +203,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -204,6 +205,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          this.inventory = new Inventory(this, this.equipment);
          this.inventoryMenu = new InventoryMenu(this.inventory, !level.isClientSide(), this);
          this.containerMenu = this.inventoryMenu;

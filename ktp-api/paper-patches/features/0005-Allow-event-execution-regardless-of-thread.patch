@@ -85,10 +85,10 @@ index 2e1d2042916aec6da58a7ceecc7a166661c3c83f..c131193500ae7ab000a4080592a333e7
              }
          }
 diff --git a/src/main/java/org/bukkit/plugin/java/PluginClassLoader.java b/src/main/java/org/bukkit/plugin/java/PluginClassLoader.java
-index c53cac5cbaa65a1c984043f69d159118c80fa6dd..767816aa56afd5e61361b9b532cd065287eb7ab9 100644
+index f089e260657e0820f742d57db10674dfaba47583..b8d85166b1de2028350c929e7774ba139fd1a6c4 100644
 --- a/src/main/java/org/bukkit/plugin/java/PluginClassLoader.java
 +++ b/src/main/java/org/bukkit/plugin/java/PluginClassLoader.java
-@@ -338,4 +338,12 @@ public final class PluginClassLoader extends URLClassLoader implements io.paperm
+@@ -357,4 +357,12 @@ public final class PluginClassLoader extends URLClassLoader implements io.paperm
      }
  
      // Paper end

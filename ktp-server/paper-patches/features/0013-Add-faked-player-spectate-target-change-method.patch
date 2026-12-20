@@ -5,10 +5,10 @@ Subject: [PATCH] Add faked player spectate target change method
 
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index 72b293781ed09a17c11e930f3bcfd1d216ade589..240bc64d681953c24469264d4ba02178fce12fd1 100644
+index 9debe252f7a92c2f8cf21d575b04a39c809cde31..3b6908b87e7104b4ee00e09f98e2489d8376ba83 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-@@ -1130,6 +1130,17 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -1126,6 +1126,17 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
          this.getHandle().connection.send(new ClientboundRemoveMobEffectPacket(entity.getEntityId(), CraftPotionEffectType.bukkitToMinecraftHolder(type)));
      }
  

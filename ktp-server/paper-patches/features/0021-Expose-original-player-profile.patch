@@ -9,10 +9,10 @@ usernames.
 Expose the original player profile for this usecase.
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index 39d4243f0abb15c0d6a9603ef3c62f3a82882d5a..62fdfcbd9c38ed82aa5915dab9b23fce2dc88aea 100644
+index 490103c502304ddbbecc75fa273a055bd974ee56..936b4b349aad33309878d227f5093be63c00c41f 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-@@ -3462,4 +3462,13 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -3446,4 +3446,13 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
              : net.kyori.adventure.util.TriState.NOT_SET;
      }
      // KTP end - glow override
