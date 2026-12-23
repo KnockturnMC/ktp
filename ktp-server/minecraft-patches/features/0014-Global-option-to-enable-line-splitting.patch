@@ -1,0 +1,102 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bjarne Koll <git@lynxplay.dev>
+Date: Sun, 20 Dec 2026 16:18:37 +0100
+Subject: [PATCH] Global option to enable line splitting
+
+
+diff --git a/net/minecraft/core/component/DataComponentPatch.java b/net/minecraft/core/component/DataComponentPatch.java
+index 99668e7ac52fa079d7a475ff3fc3b63c566b2d63..7714246a8ecc6cd8ff318eb0a4703f3a4422f555 100644
+--- a/net/minecraft/core/component/DataComponentPatch.java
++++ b/net/minecraft/core/component/DataComponentPatch.java
+@@ -15,6 +15,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
+ import net.minecraft.network.codec.ByteBufCodecs;
+ import net.minecraft.network.codec.StreamCodec;
+ import net.minecraft.resources.Identifier;
++import net.minecraft.world.item.component.TooltipDisplay;
+ import org.jspecify.annotations.Nullable;
+ 
+ public final class DataComponentPatch {
+@@ -38,6 +39,13 @@ public final class DataComponentPatch {
+             for (Entry<DataComponentType<?>, Object> entry : Reference2ObjectMaps.fastIterable(patch.map)) {
+                 DataComponentType<?> type = entry.getKey();
+                 if (!type.isTransient()) {
++                    // KTP start - global split line preset
++                    if (
++                        TooltipDisplay.FORCE_DISABLE_LINE_SPLITTING
++                        && entry.getValue() instanceof net.minecraft.world.item.component.TooltipDisplay t
++                        && net.minecraft.world.item.component.TooltipDisplay.DEFAULT.equals(t)
++                    ) continue;
++                    // KTP end - global split line preset
+                     Object value = entry.getValue();
+                     map.put(new DataComponentPatch.PatchKey(type, Removed.isRemoved(value)), value);
+                 }
+diff --git a/net/minecraft/core/component/DataComponents.java b/net/minecraft/core/component/DataComponents.java
+index fdc2247a749b78e0b743b49e96bd133d37cdb9b0..c4bd4d1f9a3da318b0902fe3720a2a1d31ae625c 100644
+--- a/net/minecraft/core/component/DataComponents.java
++++ b/net/minecraft/core/component/DataComponents.java
+@@ -467,7 +467,7 @@ public class DataComponents {
+         .set(ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)
+         .set(RARITY, Rarity.COMMON)
+         .set(BREAK_SOUND, SoundEvents.ITEM_BREAK)
+-        .set(TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT)
++        .set(TOOLTIP_DISPLAY, TooltipDisplay.VANILLA_DEFAULT) // KTP - global split line preset
+         .set(ATTACK_ANIMATION, SwingAnimation.DEFAULT)
+         .set(INTERACT_ANIMATION, SwingAnimation.DEFAULT)
+         .build();
+diff --git a/net/minecraft/core/component/PatchedDataComponentMap.java b/net/minecraft/core/component/PatchedDataComponentMap.java
+index 4b77109e8bc5eb1ad7da9ec5684e7d61b5358565..32cb1af3eb1e8041048202c4453df13d24bb72ca 100644
+--- a/net/minecraft/core/component/PatchedDataComponentMap.java
++++ b/net/minecraft/core/component/PatchedDataComponentMap.java
+@@ -29,6 +29,17 @@ public final class PatchedDataComponentMap implements DataComponentMap {
+     }
+ 
+     public static PatchedDataComponentMap fromPatch(final DataComponentMap prototype, final DataComponentPatch patch) {
++        // KTP start - global split line preset
++        return fromPatch(fromPatchVanilla(prototype, patch));
++    }
++    public static PatchedDataComponentMap fromPatch(final PatchedDataComponentMap typedDataComponents) {
++        if (net.minecraft.world.item.component.TooltipDisplay.FORCE_DISABLE_LINE_SPLITTING && !typedDataComponents.hasNonDefault(DataComponents.TOOLTIP_DISPLAY)) {
++            typedDataComponents.set(net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY, net.minecraft.world.item.component.TooltipDisplay.DEFAULT);
++        }
++        return typedDataComponents;
++    }
++    public static PatchedDataComponentMap fromPatchVanilla(final DataComponentMap prototype, final DataComponentPatch patch) {
++        // KTP end - global split line preset
+         if (isPatchSanitized(prototype, patch.map)) {
+             return new PatchedDataComponentMap(prototype, patch.map, true);
+         }
+diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
+index 5268b541026efa740ea123f708a91c157d923637..967d4ce0bdb4899b0b116be2db894a1cdb228d51 100644
+--- a/net/minecraft/world/item/ItemStack.java
++++ b/net/minecraft/world/item/ItemStack.java
+@@ -263,7 +263,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {
+     }
+ 
+     public ItemStack(final Holder<Item> item, final int count) {
+-        this(item, count, new PatchedDataComponentMap(item.components()));
++        this(item, count, PatchedDataComponentMap.fromPatch(new PatchedDataComponentMap(item.components()))); // KTP - global split line preset
+     }
+ 
+     public ItemStack(final Holder<Item> item) {
+diff --git a/net/minecraft/world/item/component/TooltipDisplay.java b/net/minecraft/world/item/component/TooltipDisplay.java
+index 16a2fef9e1c13b42aaa157db02a9cb760b94255e..bcd43d5d5f79e8efde06ce2909972297767f1462 100644
+--- a/net/minecraft/world/item/component/TooltipDisplay.java
++++ b/net/minecraft/world/item/component/TooltipDisplay.java
+@@ -32,7 +32,16 @@ public record TooltipDisplay(boolean splitLines, boolean hideTooltip, SequencedS
+         TooltipDisplay::hiddenComponents,
+         TooltipDisplay::new
+     );
+-    public static final TooltipDisplay DEFAULT = new TooltipDisplay(true, false, ReferenceSortedSets.emptySet());
++    // KTP start - global split line preset
++    public static final boolean FORCE_DISABLE_LINE_SPLITTING = Boolean.getBoolean("ktp.forceItemLineSplitting");
++    public static final TooltipDisplay VANILLA_DEFAULT = new TooltipDisplay(true, false, ReferenceSortedSets.emptySet());
++    public TooltipDisplay(final boolean splitLines, final boolean hideTooltip, final java.util.SequencedSet<net.minecraft.core.component.DataComponentType<?>> hiddenComponents) {
++        this.splitLines = (!FORCE_DISABLE_LINE_SPLITTING || VANILLA_DEFAULT == null) ? splitLines : false;
++        this.hideTooltip = hideTooltip;
++        this.hiddenComponents = hiddenComponents;
++    }
++    public static final TooltipDisplay DEFAULT = FORCE_DISABLE_LINE_SPLITTING ? new TooltipDisplay(false, false, ReferenceSortedSets.emptySet()) : VANILLA_DEFAULT;
++    // KTP end - global split line preset
+ 
+     public TooltipDisplay withHidden(final DataComponentType<?> component, final boolean hidden) {
+         if (this.hiddenComponents.contains(component) == hidden) {

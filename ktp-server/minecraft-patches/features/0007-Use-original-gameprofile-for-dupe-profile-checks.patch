@@ -11,10 +11,10 @@ kicked.
 Instead, check the initial game profile of the player during join.
 
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index a5e7dfa72ca4a9858eed1761176daf615c2c4a25..09a3d4bc9690670f0f11b1bb33174f27b237b726 100644
+index 61b8e29e42a65f9a3b31ee392d97fc82a6e7cd80..cf18a530929db2a20127aadefc39e39d49212063 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -578,7 +578,7 @@ public abstract class PlayerList {
+@@ -580,7 +580,7 @@ public abstract class PlayerList {
          Set<ServerPlayer> dupes = Sets.newIdentityHashSet();
  
          for (ServerPlayer player : this.players) {

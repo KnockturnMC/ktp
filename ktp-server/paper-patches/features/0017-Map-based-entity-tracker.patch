@@ -236,10 +236,10 @@ index 940aa47b50546b50881d8b43a73081e992ddd223..1e1b8e8c9e28c707427465a28453eae4
          }
          return set;
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index 381c814e4480aa5f48f5acc4810ddf0ba0067248..40ff03a116dbac0ee4071e80e085bf70e7b5f1a2 100644
+index e01d7a4b2754f6ac611c2a010d5424ea8b881095..7b69043751ab3a25d94f3c8ce6be9e036ade51e6 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-@@ -1900,7 +1900,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -1903,7 +1903,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
          ChunkMap tracker = ((ServerLevel) this.getHandle().level()).getChunkSource().chunkMap;
          ChunkMap.TrackedEntity entry = tracker.entityMap.get(other.getId());
          if (entry != null) {
@@ -248,7 +248,7 @@ index 381c814e4480aa5f48f5acc4810ddf0ba0067248..40ff03a116dbac0ee4071e80e085bf70
          }
  
          // Remove the hidden entity from this player user list, if they're on it
-@@ -1988,8 +1988,8 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -1991,8 +1991,8 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
          }
  
          ChunkMap.TrackedEntity entry = tracker.entityMap.get(other.getId());

@@ -5,10 +5,10 @@ Subject: [PATCH] Expose component rendering helper
 
 
 diff --git a/src/main/java/org/bukkit/entity/Player.java b/src/main/java/org/bukkit/entity/Player.java
-index 292f2ee2d7c608ad470d4818126180be296825d4..ffc435601da4b6a86d3c68d294aeb67d0a1fb89f 100644
+index 843ed4b8e27647720faedb664b15ef8a8cb6017f..d1ad919dd043cd78e940e8582ea2d985cde5a412 100644
 --- a/src/main/java/org/bukkit/entity/Player.java
 +++ b/src/main/java/org/bukkit/entity/Player.java
-@@ -4134,4 +4134,16 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
+@@ -4146,4 +4146,16 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
       */
      int continuousIdentifier();
      // KTP end - expose continuous identifier to API
