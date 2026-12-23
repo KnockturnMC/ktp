@@ -9,10 +9,10 @@ usernames.
 Expose the original player profile for this usecase.
 
 diff --git a/src/main/java/org/bukkit/entity/Player.java b/src/main/java/org/bukkit/entity/Player.java
-index 8978fe663e1077f31c21f07486696e72b043ac39..c635f2d66050516c7f2dbac6c65eeb28e5ba9c4f 100644
+index 55f3a69d1e731a1ef164b69eb87123f60f371524..681dde18ea21e1bebd3628a05f0a9ac97361aeb9 100644
 --- a/src/main/java/org/bukkit/entity/Player.java
 +++ b/src/main/java/org/bukkit/entity/Player.java
-@@ -4122,4 +4122,10 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
+@@ -4134,4 +4134,10 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
  0     */
      net.kyori.adventure.util.TriState glowOverride(Entity entity);
      // KTP end - glow override

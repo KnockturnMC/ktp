@@ -5,10 +5,10 @@ Subject: [PATCH] Add faked player spectate target change method
 
 
 diff --git a/src/main/java/org/bukkit/entity/Player.java b/src/main/java/org/bukkit/entity/Player.java
-index e763c44f999df2814be8fbc2dfb9eceead2e77db..361a9406c0ba89a8170dbc4f00819406622f8390 100644
+index 42427de7f7c8778f0dc689bbeed0d7593a58593c..54b25be72123d8f07bb2b1ac92a100e57cd71c35 100644
 --- a/src/main/java/org/bukkit/entity/Player.java
 +++ b/src/main/java/org/bukkit/entity/Player.java
-@@ -1349,6 +1349,13 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
+@@ -1351,6 +1351,13 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
       */
      public void sendMap(MapView map);
  

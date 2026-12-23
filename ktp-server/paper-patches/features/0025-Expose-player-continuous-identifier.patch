@@ -7,10 +7,10 @@ Exposes the internally maintained identifier int of a player for plugin
 mapping purposes.
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index 936b4b349aad33309878d227f5093be63c00c41f..eff31695f9c9ac77ef971486940e61a25d7b35f8 100644
+index a6eb0f54b2cfd9543aa6505fd0245c0d8f9ef16a..5e29b4a2fd6e34a9995f33edddf924ca4bfe7a8a 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-@@ -3455,4 +3455,13 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -3466,4 +3466,13 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
          return com.destroystokyo.paper.profile.CraftPlayerProfile.asBukkitCopy(this.getHandle().originalGameProfile);
      }
      // KTP end - expose original game profile

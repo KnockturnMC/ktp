@@ -7,10 +7,10 @@ Exposes the internally maintained identifier int of a player for plugin
 mapping purposes.
 
 diff --git a/src/main/java/org/bukkit/entity/Player.java b/src/main/java/org/bukkit/entity/Player.java
-index c635f2d66050516c7f2dbac6c65eeb28e5ba9c4f..292f2ee2d7c608ad470d4818126180be296825d4 100644
+index 681dde18ea21e1bebd3628a05f0a9ac97361aeb9..843ed4b8e27647720faedb664b15ef8a8cb6017f 100644
 --- a/src/main/java/org/bukkit/entity/Player.java
 +++ b/src/main/java/org/bukkit/entity/Player.java
-@@ -4128,4 +4128,10 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
+@@ -4140,4 +4140,10 @@ public interface Player extends HumanEntity, Conversable, OfflinePlayer, PluginM
       */
      com.destroystokyo.paper.profile.PlayerProfile getOriginalPlayerProfile();
      // KTP end - expose original game profile
