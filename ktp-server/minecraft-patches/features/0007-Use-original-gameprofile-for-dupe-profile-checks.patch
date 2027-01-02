@@ -11,7 +11,7 @@ kicked.
 Instead, check the initial game profile of the player during join.
 
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 171d0b855540b6ff6a577b2361985a77362fe75d..2ffde8bfd34362c819607ffb309868b7f3504454 100644
+index 35bb199bbe01edb27f18b68513a16d4d45df17fd..17ca29026e54b95cf601a538968f720ba4cdddb4 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -579,7 +579,7 @@ public abstract class PlayerList {
@@ -24,10 +24,10 @@ index 171d0b855540b6ff6a577b2361985a77362fe75d..2ffde8bfd34362c819607ffb309868b7
              }
          }
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 4068dc1cea4edca196dc0c58b4804e94dd07881e..93844308a679ca47fad8581dab5af54126d1d71a 100644
+index 49c63e883dca648a4ad6329b37da02b1aeeb95ac..828e4074eabdb43fcef40c823d5cdd6ab0b27744 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -184,6 +184,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -191,6 +191,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          return (org.bukkit.craftbukkit.entity.CraftHumanEntity) super.getBukkitEntity();
      }
      // CraftBukkit end
@@ -35,7 +35,7 @@ index 4068dc1cea4edca196dc0c58b4804e94dd07881e..93844308a679ca47fad8581dab5af541
  
      public Player(final Level level, final GameProfile gameProfile) {
          super(EntityTypes.PLAYER, level);
-@@ -192,6 +193,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -199,6 +200,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          this.inventory = new Inventory(this, this.equipment);
          this.inventoryMenu = new InventoryMenu(this.inventory, !level.isClientSide(), this);
          this.containerMenu = this.inventoryMenu;
