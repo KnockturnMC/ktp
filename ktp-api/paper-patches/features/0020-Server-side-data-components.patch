@@ -4,6 +4,31 @@ Date: Mon, 21 Dec 2026 14:53:25 +0100
 Subject: [PATCH] Server side data components
 
 
+diff --git a/src/main/java/io/papermc/paper/InternalAPIBridge.java b/src/main/java/io/papermc/paper/InternalAPIBridge.java
+index 5bc9546285082e4b4070a0eb13a1ecca4ecb6e48..251141bee192a69b55f0c3b44f6afdcf061dba0a 100644
+--- a/src/main/java/io/papermc/paper/InternalAPIBridge.java
++++ b/src/main/java/io/papermc/paper/InternalAPIBridge.java
+@@ -3,10 +3,13 @@ package io.papermc.paper;
+ import com.destroystokyo.paper.SkinParts;
+ import com.destroystokyo.paper.util.VersionFetcher;
+ import io.papermc.paper.command.brigadier.CommandSourceStack;
++import io.papermc.paper.datacomponent.DataComponentType;
+ import io.papermc.paper.datacomponent.item.ResolvableProfile;
++import io.papermc.paper.datacomponent.materializer.MaterializableDataComponentType;
+ import io.papermc.paper.entity.poi.PoiType;
+ import io.papermc.paper.persistence.PersistentDataKey;
+ import io.papermc.paper.plugin.lifecycle.event.LifecycleEventManager;
++import io.papermc.paper.registry.TypedKey;
+ import io.papermc.paper.world.damagesource.CombatEntry;
+ import io.papermc.paper.world.damagesource.FallLocationType;
+ import java.io.IOException;
+@@ -134,4 +137,6 @@ public interface InternalAPIBridge {
+     @Nullable EnchantmentOffer[] rollEnchantmentOffers(ItemStack targetStack, int seed, int bookshelfCount, int offerAmount);
+ 
+     Predicate<CommandSourceStack> hasPermission(String permission);
++
++    <TargetType> MaterializableDataComponentType<TargetType> materializableDataComponentType(TypedKey<DataComponentType> key); // KTP - server side data components
+ }
 diff --git a/src/main/java/io/papermc/paper/datacomponent/DataComponentType.java b/src/main/java/io/papermc/paper/datacomponent/DataComponentType.java
 index 0c9e19967ba0df54ca37daa67a0eb3d2e3fc3d9c..d788dd0b45372f778da1e1c064f40464eea7bf68 100644
 --- a/src/main/java/io/papermc/paper/datacomponent/DataComponentType.java
@@ -17,6 +42,122 @@ index 0c9e19967ba0df54ca37daa67a0eb3d2e3fc3d9c..d788dd0b45372f778da1e1c064f40464
  
      /**
       * Checks if this data component type is persistent, or
+diff --git a/src/main/java/io/papermc/paper/datacomponent/item/ItemLore.java b/src/main/java/io/papermc/paper/datacomponent/item/ItemLore.java
+index f1be1c3c167683da85280dd4a67f8d5d16561fe4..5ab45551614c3325a98941304f08979112f2971f 100644
+--- a/src/main/java/io/papermc/paper/datacomponent/item/ItemLore.java
++++ b/src/main/java/io/papermc/paper/datacomponent/item/ItemLore.java
+@@ -41,6 +41,18 @@ public interface ItemLore {
+     @Contract(pure = true)
+     @Unmodifiable List<Component> styledLines();
+ 
++    // KTP start - server side data components
++    /**
++     * Concat the passed other item lore instance to all lines in this instance.
++     *
++     * @param other the other item lore instance.
++     *
++     * @return a new item lore instance containing the contacted lines.
++     */
++    @Contract(pure = true)
++    ItemLore concat(ItemLore other);
++    // KTP end - server side data components
++
+     /**
+      * Builder for {@link ItemLore}.
+      */
+diff --git a/src/main/java/io/papermc/paper/datacomponent/materializer/DataComponentMaterializerRegistrar.java b/src/main/java/io/papermc/paper/datacomponent/materializer/DataComponentMaterializerRegistrar.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..3fa6c5d54ec47e21016371bafa912bcb280fb73a
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/datacomponent/materializer/DataComponentMaterializerRegistrar.java
+@@ -0,0 +1,27 @@
++package io.papermc.paper.datacomponent.materializer;
++
++import io.papermc.paper.datacomponent.DataComponentType;
++import io.papermc.paper.plugin.lifecycle.event.registrar.Registrar;
++import io.papermc.paper.registry.TypedKey;
++
++/**
++ * The data component materializer registrar allows plugins to register materialization of
++ * vanilla data components for client-side item states.
++ */
++public interface DataComponentMaterializerRegistrar extends Registrar {
++
++    interface Materializer<SourceType, TargetType> {
++
++        TargetType materialize(final SourceType sourceType, final TargetType output);
++
++    }
++
++    <SourceType, TargetType> void register(
++        final TypedKey<DataComponentType> sourceTypeKey,
++        final Class<SourceType> sourceType,
++        final MaterializableDataComponentType<TargetType> targetType,
++        final int priority,
++        final Materializer<SourceType, TargetType> materializer
++    );
++
++}
+diff --git a/src/main/java/io/papermc/paper/datacomponent/materializer/MaterializableDataComponentType.java b/src/main/java/io/papermc/paper/datacomponent/materializer/MaterializableDataComponentType.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ea081ffbd4fbad3ff66ca28baf6ce98ab3283f8
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/datacomponent/materializer/MaterializableDataComponentType.java
+@@ -0,0 +1,23 @@
++package io.papermc.paper.datacomponent.materializer;
++
++import io.papermc.paper.datacomponent.DataComponentType;
++import io.papermc.paper.registry.TypedKey;
++
++/**
++ * A data component type that can be materialized.
++ *
++ * @param <TargetType> the target type materializers will work on.
++ */
++public interface MaterializableDataComponentType<TargetType> {
++
++    /**
++     * {@return the key of the data component type}
++     */
++    TypedKey<DataComponentType> componentKey();
++
++    /**
++     * {@return a new empty instance of the target type}
++     */
++    TargetType empty();
++
++}
+diff --git a/src/main/java/io/papermc/paper/datacomponent/materializer/MaterializableDataComponentTypes.java b/src/main/java/io/papermc/paper/datacomponent/materializer/MaterializableDataComponentTypes.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a99544df536008f02f258c2de800f1fce5ffb6c
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/datacomponent/materializer/MaterializableDataComponentTypes.java
+@@ -0,0 +1,25 @@
++package io.papermc.paper.datacomponent.materializer;
++
++import io.papermc.paper.InternalAPIBridge;
++import io.papermc.paper.datacomponent.DataComponentType;
++import io.papermc.paper.datacomponent.item.CustomModelData;
++import io.papermc.paper.datacomponent.item.ItemLore;
++import io.papermc.paper.registry.TypedKey;
++import io.papermc.paper.registry.keys.DataComponentTypeKeys;
++import net.kyori.adventure.text.Component;
++import org.jspecify.annotations.NullMarked;
++
++/**
++ * A collection of types of data components that are not register backed and may be accessed during bootstrap.
++ */
++@NullMarked
++public final class MaterializableDataComponentTypes {
++
++    public static final MaterializableDataComponentType<ItemLore> LORE = get(DataComponentTypeKeys.LORE);
++    public static final MaterializableDataComponentType<Component> CUSTOM_NAME = get(DataComponentTypeKeys.CUSTOM_NAME);
++    public static final MaterializableDataComponentType<CustomModelData> CUSTOM_MODEL_DATA = get(DataComponentTypeKeys.CUSTOM_MODEL_DATA);
++
++    private static <TargetType> MaterializableDataComponentType<TargetType> get(final TypedKey<DataComponentType> key) {
++        return InternalAPIBridge.get().materializableDataComponentType(key);
++    }
++}
 diff --git a/src/main/java/io/papermc/paper/registry/data/DataComponentTypeRegistryEntry.java b/src/main/java/io/papermc/paper/registry/data/DataComponentTypeRegistryEntry.java
 new file mode 100644
 index 0000000000000000000000000000000000000000..bc4a6e8836d13fc7ff7e4439a637ab57ca1df646

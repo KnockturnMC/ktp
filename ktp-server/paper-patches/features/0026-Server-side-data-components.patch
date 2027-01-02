@@ -4,6 +4,40 @@ Date: Mon, 21 Dec 2026 11:28:31 +0100
 Subject: [PATCH] Server side data components
 
 
+diff --git a/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java b/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
+index 62db62b354a1134ae74940be67f6074e5d375b8c..06669c00a96babda05cc6df4dfef4336c0b48257 100644
+--- a/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
++++ b/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
+@@ -10,14 +10,17 @@ import io.papermc.paper.adventure.PaperAdventure;
+ import io.papermc.paper.attribute.UnmodifiableAttributeMap;
+ import io.papermc.paper.command.brigadier.BukkitPermissionPredicate;
+ import io.papermc.paper.command.brigadier.CommandSourceStack;
++import io.papermc.paper.datacomponent.DataComponentType;
+ import io.papermc.paper.datacomponent.item.PaperResolvableProfile;
+ import io.papermc.paper.datacomponent.item.ResolvableProfile;
++import io.papermc.paper.datacomponent.materializer.MaterializableDataComponentType;
+ import io.papermc.paper.entity.poi.PaperPoiType;
+ import io.papermc.paper.entity.poi.PoiType;
+ import io.papermc.paper.persistence.PaperPersistentDataKey;
+ import io.papermc.paper.persistence.PersistentDataKey;
+ import io.papermc.paper.plugin.lifecycle.event.LifecycleEventManager;
+ import io.papermc.paper.plugin.lifecycle.event.PaperLifecycleEventManager;
++import io.papermc.paper.registry.TypedKey;
+ import io.papermc.paper.util.MCUtil;
+ import io.papermc.paper.world.damagesource.CombatEntry;
+ import io.papermc.paper.world.damagesource.FallLocationType;
+@@ -313,4 +316,11 @@ public class PaperServerInternalAPIBridge implements InternalAPIBridge {
+     public Predicate<CommandSourceStack> hasPermission(final String permission) {
+         return new BukkitPermissionPredicate(permission);
+     }
++
++    // KTP start - server side data components
++    @Override
++    public <TargetType> MaterializableDataComponentType<TargetType> materializableDataComponentType(final TypedKey<DataComponentType> key) {
++        return null;
++    }
++    // KTP end - server side data components
+ }
 diff --git a/src/main/java/io/papermc/paper/adventure/LocaleAwareOps.java b/src/main/java/io/papermc/paper/adventure/LocaleAwareOps.java
 index ac0cf6d44eda4fab31e5371e819c28b5d7f4ecd5..b6b2288205945f2b745cb87e556abe7f7b3ca52e 100644
 --- a/src/main/java/io/papermc/paper/adventure/LocaleAwareOps.java
@@ -52,9 +86,123 @@ index 39b20d4b1e120aa54061e23ac57df0ee1fa63f5a..dafadd9695ec9fcde9ce3b5bcaaef2dc
              final DataComponentType<?> type = entry.getKey();
              if (remainingComponents.remove(type)) {
                  final String path = requireNonNull(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type)).getPath();
+diff --git a/src/main/java/io/papermc/paper/datacomponent/item/PaperItemLore.java b/src/main/java/io/papermc/paper/datacomponent/item/PaperItemLore.java
+index 3bb0c1aebb03c8dfd6a76ab60c26cbb104586975..ce8a67e689d08d329371cdd671ed64df40d7e14d 100644
+--- a/src/main/java/io/papermc/paper/datacomponent/item/PaperItemLore.java
++++ b/src/main/java/io/papermc/paper/datacomponent/item/PaperItemLore.java
+@@ -30,6 +30,18 @@ public record PaperItemLore(
+         return MCUtil.transformUnmodifiable(this.impl.styledLines(), PaperAdventure::asAdventure);
+     }
+ 
++    // KTP start - server side data components
++    @Override
++    public ItemLore concat(final ItemLore other) {
++        if (!(other instanceof final PaperItemLore otherLore)) throw new IllegalArgumentException("Cannot concat non paper owned item lore!");
++
++        final List<net.minecraft.network.chat.Component> lines = new ArrayList<>(this.impl.lines().size() + otherLore.impl.lines().size());
++        lines.addAll(this.impl.lines());
++        lines.addAll(otherLore.impl.lines());
++        return new PaperItemLore(new net.minecraft.world.item.component.ItemLore(lines));
++    }
++    // KTP end - server side data components
++
+     static final class BuilderImpl implements ItemLore.Builder {
+ 
+         private List<Component> lines = new ObjectArrayList<>();
+diff --git a/src/main/java/io/papermc/paper/datacomponent/materializer/DataComponentMaterializerRegistrarImpl.java b/src/main/java/io/papermc/paper/datacomponent/materializer/DataComponentMaterializerRegistrarImpl.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..33d4a9eaa67e4596cb7d02724b794f87600448cc
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/datacomponent/materializer/DataComponentMaterializerRegistrarImpl.java
+@@ -0,0 +1,49 @@
++package io.papermc.paper.datacomponent.materializer;
++
++import io.papermc.paper.datacomponent.DataComponentType;
++import io.papermc.paper.network.component.ClientDataComponentPipeline;
++import io.papermc.paper.network.component.DataComponentMaterializer;
++import io.papermc.paper.registry.TypedKey;
++import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
++import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
++import net.minecraft.core.RegistryAccess;
++import org.jspecify.annotations.NonNull;
++
++import java.util.List;
++import java.util.PriorityQueue;
++
++public class DataComponentMaterializerRegistrarImpl implements DataComponentMaterializerRegistrar {
++
++    record UnboundStep(
++        TypedKey<DataComponentType> sourceType,
++        int priority,
++        Materializer<?, ?> materializer
++    ) implements Comparable<UnboundStep> {
++        @Override
++        public int compareTo(final DataComponentMaterializerRegistrarImpl.UnboundStep o) {
++            return this.priority - o.priority;
++        }
++    }
++
++    private Object2ObjectMap<MaterializableDataComponentType<?>, PriorityQueue<UnboundStep>> materializers = new Object2ObjectArrayMap<>();
++
++    @Override
++    public <SourceType, TargetType> void register(
++        final TypedKey<DataComponentType> sourceTypeKey,
++        final Class<SourceType> sourceType,
++        final MaterializableDataComponentType<TargetType> targetType,
++        final int priority,
++        final Materializer<SourceType, TargetType> materializer
++    ) {
++        this.materializers.computeIfAbsent(targetType, _ -> new PriorityQueue<>()).add(new UnboundStep(
++            sourceTypeKey,
++            priority,
++            materializer
++        ));
++    }
++
++    public List<DataComponentMaterializer<?>> bind(final RegistryAccess registryAccess) {
++
++    }
++
++}
+diff --git a/src/main/java/io/papermc/paper/datacomponent/materializer/MaterializableDataComponentTypeRegistry.java b/src/main/java/io/papermc/paper/datacomponent/materializer/MaterializableDataComponentTypeRegistry.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..5248bcbf932c60397a8d9e8d38577e3fa50cc9e4
+--- /dev/null
++++ b/src/main/java/io/papermc/paper/datacomponent/materializer/MaterializableDataComponentTypeRegistry.java
+@@ -0,0 +1,30 @@
++package io.papermc.paper.datacomponent.materializer;
++
++import io.papermc.paper.datacomponent.DataComponentType;
++import io.papermc.paper.datacomponent.item.ItemLore;
++import io.papermc.paper.registry.TypedKey;
++import io.papermc.paper.registry.keys.DataComponentTypeKeys;
++import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
++
++import java.util.Collections;
++import java.util.List;
++import java.util.Map;
++
++public class MaterializableDataComponentTypeRegistry {
++
++    private static final Map<TypedKey<DataComponentType>, MaterializableDataComponentType<?>> TYPES = new Object2ObjectOpenHashMap<>();
++
++    record TypeImpl<TargetType>(
++        TypedKey<DataComponentType> componentKey,
++        TargetType empty
++    ) implements MaterializableDataComponentType<TargetType> {
++
++    }
++
++    static {
++        List.of(
++            new TypeImpl<>(DataComponentTypeKeys.LORE, ItemLore.lore(Collections.emptyList()))
++        ).forEach(t -> TYPES.put(t.componentKey, t));
++    }
++
++}
 diff --git a/src/main/java/io/papermc/paper/network/component/ClientDataComponentPipeline.java b/src/main/java/io/papermc/paper/network/component/ClientDataComponentPipeline.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..09a776c9f4d308891404c8b625d77656e88970a9
+index 0000000000000000000000000000000000000000..d54a53b6d64011e390a3e0c9e716808d40643783
 --- /dev/null
 +++ b/src/main/java/io/papermc/paper/network/component/ClientDataComponentPipeline.java
 @@ -0,0 +1,127 @@
@@ -97,7 +245,7 @@ index 0000000000000000000000000000000000000000..09a776c9f4d308891404c8b625d77656
 +    // Converting a data component patch to a client patch consists of two core concepts.
 +    // 1) Materialize data components which are sourceable from other data components.
 +    //    This is a new addition to this system but allows a server side version of net.minecraft.world.item.ItemStack.addDetailsToTooltip.
-+    //    The most likely place this occurs is for the lore and custom_name data component.
++    //    The most likely place this occurs is for the lore, custom_name and custom_model_data data component.
 +    //
 +    // 2) Materialize the custom_data component type, which will include all non-vanilla component types in their serialized form
 +    //    and a bitset of materialized vanilla component ids, while removing non-vanilla component types from the patch.
@@ -286,19 +434,19 @@ index 0000000000000000000000000000000000000000..64410ec7d12424952d0c3bb5141ba697
 +}
 diff --git a/src/main/java/io/papermc/paper/network/component/DataComponentMaterializer.java b/src/main/java/io/papermc/paper/network/component/DataComponentMaterializer.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..93615ace8d732cfcdfd0049b2d32ff74658ce467
+index 0000000000000000000000000000000000000000..57538690456ef5b00246fdb5de3ee10f6991c877
 --- /dev/null
 +++ b/src/main/java/io/papermc/paper/network/component/DataComponentMaterializer.java
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,60 @@
 +package io.papermc.paper.network.component;
 +
++import io.papermc.paper.datacomponent.materializer.DataComponentMaterializerRegistrar;
 +import io.papermc.paper.util.FastBitSet;
 +import net.minecraft.core.component.DataComponentPatch;
 +import net.minecraft.core.component.DataComponentType;
 +import net.minecraft.core.component.Removed;
 +import org.jspecify.annotations.Nullable;
 +
-+import java.util.BitSet;
 +import java.util.List;
 +import java.util.function.BiFunction;
 +
@@ -309,21 +457,10 @@ index 0000000000000000000000000000000000000000..93615ace8d732cfcdfd0049b2d32ff74
 +    List<Step<?, T>> steps,
 +    FastBitSet sourcedFromTypes
 +) {
-+
-+    public static <T> DataComponentMaterializer<T> from(
-+        final DataComponentType<T> targetType,
-+        final T defaultValue,
-+        final List<Step<?, T>> steps
++    public record Step<SourceType, TargetType>(
++        DataComponentType<SourceType> inputType,
++        DataComponentMaterializerRegistrar.Materializer step
 +    ) {
-+        final FastBitSet sourcedFromTypes = new FastBitSet(0);
-+        sourcedFromTypes.set(targetType.registryId());
-+        for (final Step<?, T> step : steps) {
-+            sourcedFromTypes.set(step.inputType.registryId());
-+        }
-+        return new DataComponentMaterializer<>(targetType, defaultValue, steps, sourcedFromTypes);
-+    }
-+
-+    public record Step<O, T>(DataComponentType<O> inputType, BiFunction<O, T, T> step) {
 +
 +    }
 +
@@ -335,9 +472,6 @@ index 0000000000000000000000000000000000000000..93615ace8d732cfcdfd0049b2d32ff74
 +    ) {
 +        if (!source.map.containsAny(this.sourcedFromTypes)) return false;
 +
-+        final Object preExistingPatchVal = source.map.get(this.targetComponentType);
-+        if (preExistingPatchVal != null) return false; // We cannot materialize anything if something already exists.
-+
 +        // Possibly skip this if none of the steps inputs actually changed.
 +        if (hints != null && !this.sourcedFromTypes.intersects(changedDataComponents)) {
 +            // Nothing changed and the hints did not have a materialized val, so we should not either.
@@ -347,12 +481,14 @@ index 0000000000000000000000000000000000000000..93615ace8d732cfcdfd0049b2d32ff74
 +            return true;
 +        }
 +
++        if (source.map.containsKey(this.targetComponentType)) return false; // We cannot materialize anything if something already exists.
++
 +        T outputValue = this.defaultValue;
 +        for (final Step<?, T> step : this.steps) {
 +            final Object value = source.map.get(step.inputType());
 +            if (value == null || Removed.isRemoved(value)) continue;
 +
-+            outputValue = (T) ((BiFunction) step.step()).apply(value, outputValue);
++            outputValue = (T) step.step().materialize(value, outputValue);
 +        }
 +
 +        if (outputValue == this.defaultValue) return false;
@@ -1253,7 +1389,7 @@ index 0000000000000000000000000000000000000000..ed9a3d2d4986ae20585c675b45354068
 +}
 diff --git a/src/test/java/io/papermc/paper/network/component/DataComponentMaterializerSuitelessTest.java b/src/test/java/io/papermc/paper/network/component/DataComponentMaterializerSuitelessTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..da1e69b4eddd18daab7b184637c4c84991be9321
+index 0000000000000000000000000000000000000000..ec89568890c567df04981dc30498278c0817db0a
 --- /dev/null
 +++ b/src/test/java/io/papermc/paper/network/component/DataComponentMaterializerSuitelessTest.java
 @@ -0,0 +1,65 @@
@@ -1308,7 +1444,7 @@ index 0000000000000000000000000000000000000000..da1e69b4eddd18daab7b184637c4c849
 +            final DataComponentType<Integer> sourceB = DataComponentTestHelper.component(DataComponentType2ObjectMap.LAST_VANILLA_ID + 2);
 +            return new TestState(
 +                loreType, sourceA, sourceB,
-+                DataComponentMaterializer.from(
++                DataComponentMaterializer.bindTo(
 +                    loreType,
 +                    ItemLore.EMPTY,
 +                    List.of(

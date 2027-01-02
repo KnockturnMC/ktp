@@ -16,7 +16,7 @@ index 4a2e82eac0003f78bd785117cc148b3412e361e4..32419d0f0888a0389474119fbeb076b5
      }
  }
 diff --git a/net/minecraft/core/component/DataComponentPatch.java b/net/minecraft/core/component/DataComponentPatch.java
-index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0dbf09ddfbd 100644
+index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ca59d5dab90db7fdbf293dc0eb7d2b0116b13cbe 100644
 --- a/net/minecraft/core/component/DataComponentPatch.java
 +++ b/net/minecraft/core/component/DataComponentPatch.java
 @@ -6,7 +6,7 @@ import com.mojang.serialization.DataResult;
@@ -77,7 +77,7 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
                  DataComponentType<?> type = entry.getKey();
                  if (!type.isTransient()) {
                      Object value = entry.getValue();
-@@ -61,10 +83,39 @@ public final class DataComponentPatch {
+@@ -61,10 +83,32 @@ public final class DataComponentPatch {
          }
      );
      private static final String REMOVED_PREFIX = "!";
@@ -94,22 +94,15 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
 +        return this.clientCache;
 +    }
 +    public static class PipelineHolder {
-+        public static final io.papermc.paper.network.component.ClientDataComponentPipeline PIPELINE = new io.papermc.paper.network.component.ClientDataComponentPipeline(
++        public static volatile io.papermc.paper.network.component.ClientDataComponentPipeline PIPELINE = new io.papermc.paper.network.component.ClientDataComponentPipeline(
 +            net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-+            java.util.List.of(
-+                io.papermc.paper.network.component.DataComponentMaterializer.from(
-+                    net.minecraft.core.component.DataComponents.LORE,
-+                    net.minecraft.world.item.component.ItemLore.EMPTY,
-+                    java.util.List.of(
-+                        new io.papermc.paper.network.component.DataComponentMaterializer.Step<>(
-+                            net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_TYPE.getValue(Identifier.parse("ktp:test_data")),
-+                            (o, itemLore) -> itemLore.withLineAdded(net.minecraft.network.chat.Component.literal(o.toString()))
-+                        )
-+                    )
-+                )
-+            ),
++            java.util.List.of(),
 +            new io.papermc.paper.network.component.ServerSideDataComponentCodec()
 +        );
++
++        public static void bootstrap() {
++
++        }
 +    }
 +    // KTP end - server side data components
  
@@ -119,7 +112,7 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
              @Override
              public DataComponentPatch decode(final RegistryFriendlyByteBuf input) {
                  int positiveCount = input.readVarInt();
-@@ -74,7 +125,7 @@ public final class DataComponentPatch {
+@@ -74,7 +118,7 @@ public final class DataComponentPatch {
                  }
  
                  int expectedSize = positiveCount + negativeCount;
@@ -128,7 +121,7 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
  
                  for (int i = 0; i < positiveCount; i++) {
                      DataComponentType<?> type = DataComponentType.STREAM_CODEC.decode(input);
-@@ -96,9 +147,7 @@ public final class DataComponentPatch {
+@@ -96,9 +140,7 @@ public final class DataComponentPatch {
                      output.writeVarInt(0);
                      output.writeVarInt(0);
                  } else {
@@ -139,7 +132,7 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
                      // Paper start - data sanitization for items
                      final io.papermc.paper.util.sanitizer.ItemObfuscationSession itemObfuscationSession = patch.map.isEmpty()
                          ? null // Avoid thread local lookup of current session if it won't be needed anyway.
-@@ -109,7 +158,8 @@ public final class DataComponentPatch {
+@@ -109,7 +151,8 @@ public final class DataComponentPatch {
  
                      for (it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<DataComponentType<?>, Object> entry : fastEntries) {
                          if (Removed.isNotRemoved(entry.getValue())) {
@@ -149,7 +142,7 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
                          } else {
                              negativeCount++;
                          }
-@@ -140,7 +190,7 @@ public final class DataComponentPatch {
+@@ -140,7 +183,7 @@ public final class DataComponentPatch {
              private <T> void encodeComponent(final RegistryFriendlyByteBuf output, final DataComponentType<T> type, final Object value) {
                  // Paper start - codec errors of random anonymous classes are useless
                  try {
@@ -158,7 +151,7 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
                  } catch (final Exception e) {
                      throw new RuntimeException("Error encoding component " + type, e);
                  }
-@@ -149,7 +199,7 @@ public final class DataComponentPatch {
+@@ -149,7 +192,7 @@ public final class DataComponentPatch {
          };
      }
  
@@ -167,7 +160,7 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
          this.map = map;
      }
  
-@@ -162,7 +212,7 @@ public final class DataComponentPatch {
+@@ -162,7 +205,7 @@ public final class DataComponentPatch {
      }
  
      static <T> T getFromPatchAndPrototype(
@@ -176,7 +169,7 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
      ) {
          Object value = patch.get(type);
          return (T)(value != null ? Removed.removedToNull(value) : prototype.get(type));
-@@ -177,8 +227,7 @@ public final class DataComponentPatch {
+@@ -177,8 +220,7 @@ public final class DataComponentPatch {
              return EMPTY;
          }
  
@@ -186,7 +179,7 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
          return newMap.isEmpty() ? EMPTY : new DataComponentPatch(newMap);
      }
  
-@@ -218,12 +267,12 @@ public final class DataComponentPatch {
+@@ -218,12 +260,12 @@ public final class DataComponentPatch {
          return toString(this.map);
      }
  
@@ -201,7 +194,7 @@ index 3dedaf7846b3141647cd9c79d8d69beeabd3b903..ed958ed2fd5f14348951513cfa07b0db
              if (first) {
                  first = false;
              } else {
-@@ -246,7 +295,7 @@ public final class DataComponentPatch {
+@@ -246,7 +288,7 @@ public final class DataComponentPatch {
      }
  
      public static class Builder {
